@@ -50,8 +50,8 @@ export default function LoginPage() {
         <BrandMark />
         <div className="login-heading">
           <span className="eyebrow">ACESSO AO ESCRITÓRIO</span>
-          <h1>{mode === "login" ? "Bem-vindo de volta." : "Crie seu acesso."}</h1>
-          <p>Organização jurídica com segurança e clareza.</p>
+          <h1>{mode === "login" ? "Acesse sua conta" : "Crie seu acesso"}</h1>
+          <p>Gerencie seus processos com segurança e eficiência.</p>
         </div>
         {!configured ? (
           <div className="setup-notice">
@@ -74,7 +74,8 @@ export default function LoginPage() {
             </button>
           </form>
         )}
-        <p className="login-footnote">CLAVIS Legal Tech · Ambiente privado</p>
+        <div className="login-security-note"><LockKeyhole size={14} /><span>Ambiente privado e protegido</span></div>
+        <p className="login-footnote">CLAVIS Legal Tech · Gestão jurídica segura</p>
       </section>
     </main>
   );
