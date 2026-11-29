@@ -11,6 +11,7 @@ export default function LoginPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   ) : null, [configured]);
   const [mode, setMode] = useState<"login" | "signup">("login");
+  const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -25,6 +26,7 @@ export default function LoginPage() {
   function switchMode() {
     const nextMode = mode === "login" ? "signup" : "login";
     setMode(nextMode);
+    setFullName("");
     setPassword("");
     setConfirmPassword("");
     setMessage("");
@@ -33,6 +35,10 @@ export default function LoginPage() {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
+    if (mode === "signup" && fullName.trim().length < 3) {
+      setMessage("Informe seu nome completo para criar a conta.");
+      return;
+    }
     if (mode === "signup" && password !== confirmPassword) {
       setMessage("As senhas não coincidem. Confira os dois campos.");
       return;
@@ -48,7 +54,10 @@ export default function LoginPage() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim().toLowerCase(),
           password,
-          options: { emailRedirectTo: window.location.origin + "/auth/callback" }
+          options: {
+            data: { full_name: fullName.trim() },
+            emailRedirectTo: window.location.origin + "/auth/callback"
+          }
         });
         if (error) throw error;
         if (data.session) {
@@ -58,10 +67,7 @@ export default function LoginPage() {
         }
       }
     } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : "Não foi possível autenticar.";
-      setMessage(errorMessage.includes("não possui um convite ativo")
-        ? "Este e-mail ainda não recebeu um convite. Peça ao proprietário para liberar seu acesso."
-        : errorMessage);
+      setMessage(error instanceof Error ? error.message : "Não foi possível autenticar.");
     } finally {
       setBusy(false);
     }
@@ -73,11 +79,11 @@ export default function LoginPage() {
       <section className="login-card">
         <BrandMark />
         <div className="login-heading">
-          <span className="eyebrow">{mode === "login" ? "ACESSO AO ESCRITÓRIO" : "CADASTRO POR CONVITE"}</span>
+          <span className="eyebrow">{mode === "login" ? "ACESSO AO ESCRITÓRIO" : "CADASTRO INDIVIDUAL"}</span>
           <h1>{mode === "login" ? "Acesse sua conta" : "Crie sua conta no CLAVIS"}</h1>
           <p>{mode === "login"
             ? "Gerencie seus processos com segurança e eficiência."
-            : "Use o e-mail que recebeu o convite do proprietário do escritório."}</p>
+            : "Crie seu acesso individual. Seus clientes, atendimentos e OneDrive ficam vinculados ao seu login."}</p>
         </div>
         {!configured ? (
           <div className="setup-notice">
@@ -86,13 +92,10 @@ export default function LoginPage() {
           </div>
         ) : (
           <form className="login-form" onSubmit={submit}>
-            {mode === "signup" && (
-              <div className="owner-signup-note">
-                <ShieldCheck size={15} />
-                <span>Acesso liberado somente por convite</span>
-              </div>
-            )}
-            <label>{mode === "signup" ? "E-mail do convite" : "E-mail"}
+            {mode === "signup" && <label>Nome completo
+              <input type="text" value={fullName} onChange={(event) => setFullName(event.target.value)} placeholder="Seu nome completo" autoComplete="name" minLength={3} required />
+            </label>}
+            <label>E-mail
               <input
                 type="email"
                 value={email}
@@ -138,7 +141,7 @@ export default function LoginPage() {
             </button>
             {message && <p className="form-message" role="status">{message}</p>}
             <button type="button" className="text-button" onClick={switchMode}>
-              {mode === "login" ? "Recebeu um convite? Criar conta" : "Já possui acesso? Entrar"}
+              {mode === "login" ? "Ainda não tem conta? Criar conta" : "Já possui acesso? Entrar"}
             </button>
           </form>
         )}
