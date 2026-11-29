@@ -1,0 +1,440 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { createBrowserClient } from "@supabase/ssr";
+import {
+  Activity, AlertCircle, ArrowUpRight, BriefcaseBusiness, CheckCircle2,
+  ChevronRight, Cloud, File, FilePlus2, FileSpreadsheet, FileText,
+  FolderOpen, LayoutDashboard, LogOut, Plus, Search, Settings, ShieldCheck,
+  Upload, Users, X
+} from "lucide-react";
+import BrandMark from "@/components/brand";
+
+type View = "overview" | "clients" | "attendances" | "documents" | "office" | "settings";
+type Client = {
+  id: string; full_name: string; cpf?: string | null; email?: string | null;
+  phone?: string | null; occupation?: string | null; created_at?: string;
+};
+type Attendance = {
+  id: string; client_id: string; title: string; area: string; case_type?: string | null;
+  urgency: string; status: string; meeting_date?: string | null; created_at?: string;
+  case_summary?: string | null; client_statement?: string | null;
+  desired_outcome?: string | null; next_step?: string | null; notes?: string | null;
+};
+type DriveFile = {
+  id: string; name: string; size?: number; webUrl?: string;
+  lastModifiedDateTime?: string; file?: Record<string, unknown>;
+};
+
+const navigation = [
+  { id: "overview" as View, label: "Visão geral", icon: LayoutDashboard },
+  { id: "clients" as View, label: "Clientes", icon: Users },
+  { id: "attendances" as View, label: "Atendimentos", icon: BriefcaseBusiness },
+  { id: "documents" as View, label: "Documentos", icon: FolderOpen },
+  { id: "office" as View, label: "Word & Excel", icon: FileSpreadsheet }
+];
+const titles: Record<View, string> = {
+  overview: "Visão geral", clients: "Clientes", attendances: "Fichas de atendimento",
+  documents: "Documentos", office: "Word & Excel", settings: "Configurações"
+};
+const demoClients: Client[] = [
+  { id: "demo-1", full_name: "Ana Souza", cpf: "000.000.000-00", email: "ana@email.com", phone: "(86) 99999-0001", occupation: "Empresária" },
+  { id: "demo-2", full_name: "Marcos Oliveira", cpf: "000.000.000-00", email: "marcos@email.com", phone: "(86) 99999-0002", occupation: "Comerciante" },
+  { id: "demo-3", full_name: "Carla Mendes", cpf: "000.000.000-00", email: "carla@email.com", phone: "(86) 99999-0003", occupation: "Professora" }
+];
+const demoAttendances: Attendance[] = [
+  { id: "att-1", client_id: "demo-1", title: "Análise de contrato", area: "Cível", urgency: "alta", status: "em_andamento", created_at: new Date().toISOString(), case_summary: "Revisão de cláusulas contratuais." },
+  { id: "att-2", client_id: "demo-2", title: "Orientação trabalhista", area: "Trabalhista", urgency: "normal", status: "aguardando", created_at: new Date().toISOString() },
+  { id: "att-3", client_id: "demo-3", title: "Consulta inicial", area: "Família", urgency: "baixa", status: "concluido", created_at: new Date().toISOString() }
+];
+
+function dateLabel(value?: string | null) {
+  if (!value) return "—";
+  return new Date(value).toLocaleDateString("pt-BR");
+}
+function statusLabel(status: string) {
+  const labels: Record<string, string> = { novo: "Novo", em_andamento: "Em andamento", aguardando: "Aguardando", concluido: "Concluído", arquivado: "Arquivado" };
+  return labels[status] ?? status;
+}
+function urgencyLabel(value: string) {
+  const labels: Record<string, string> = { baixa: "Baixa", normal: "Normal", alta: "Alta", urgente: "Urgente" };
+  return labels[value] ?? value;
+}
+function fileSize(value?: number) {
+  if (!value) return "—";
+  return value < 1024 * 1024 ? Math.round(value / 1024) + " KB" : (value / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMode?: boolean; userEmail?: string }) {
+  const supabase = useMemo(() => {
+    if (demoMode || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
+    return createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
+  }, [demoMode]);
+
+  const [activeView, setActiveView] = useState<View>("overview");
+  const [clients, setClients] = useState<Client[]>([]);
+  const [attendances, setAttendances] = useState<Attendance[]>([]);
+  const [selectedClient, setSelectedClient] = useState("");
+  const [search, setSearch] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [clientModal, setClientModal] = useState(false);
+  const [attendanceModal, setAttendanceModal] = useState(false);
+  const [viewAttendance, setViewAttendance] = useState<Attendance | null>(null);
+  const [notice, setNotice] = useState("");
+  const [driveConnected, setDriveConnected] = useState(false);
+  const [driveEmail, setDriveEmail] = useState("");
+  const [driveLoading, setDriveLoading] = useState(false);
+  const [files, setFiles] = useState<DriveFile[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [officeBusy, setOfficeBusy] = useState(false);
+  const [officeTitle, setOfficeTitle] = useState("");
+  const [clientForm, setClientForm] = useState({
+    full_name: "", cpf: "", email: "", phone: "", birth_date: "", occupation: "", notes: ""
+  });
+  const [attendanceForm, setAttendanceForm] = useState({
+    client_id: "", title: "", area: "Cível", case_type: "", urgency: "normal",
+    status: "novo", meeting_date: "", client_statement: "", case_summary: "",
+    desired_outcome: "", next_step: "", notes: ""
+  });
+
+  const loadData = useCallback(async () => {
+    if (demoMode) {
+      setClients(demoClients);
+      setAttendances(demoAttendances);
+      setLoading(false);
+      return;
+    }
+    if (!supabase) { setLoading(false); return; }
+    setLoading(true);
+    const [clientResult, attendanceResult] = await Promise.all([
+      supabase.from("clients").select("*").order("created_at", { ascending: false }),
+      supabase.from("attendances").select("*").order("created_at", { ascending: false })
+    ]);
+    if (clientResult.data) setClients(clientResult.data as Client[]);
+    if (attendanceResult.data) setAttendances(attendanceResult.data as Attendance[]);
+    setLoading(false);
+  }, [demoMode, supabase]);
+
+  useEffect(() => { void loadData(); }, [loadData]);
+  useEffect(() => {
+    if (!selectedClient && clients.length) setSelectedClient(clients[0].id);
+    if (attendanceForm.client_id === "" && clients.length) {
+      setAttendanceForm((current) => ({ ...current, client_id: clients[0].id }));
+    }
+  }, [clients, selectedClient, attendanceForm.client_id]);
+
+  const loadDriveStatus = useCallback(async () => {
+    if (demoMode) return;
+    try {
+      const response = await fetch("/api/microsoft/status", { cache: "no-store" });
+      const result = await response.json();
+      setDriveConnected(Boolean(result.connected));
+      setDriveEmail(result.email ?? "");
+    } catch { setDriveConnected(false); }
+  }, [demoMode]);
+  useEffect(() => { void loadDriveStatus(); }, [loadDriveStatus]);
+
+  const loadFiles = useCallback(async () => {
+    if (demoMode || !selectedClient || !driveConnected) { setFiles([]); return; }
+    setDriveLoading(true);
+    try {
+      const response = await fetch("/api/microsoft/files?clientId=" + encodeURIComponent(selectedClient));
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível carregar os arquivos.");
+      setFiles(result.files ?? []);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Falha ao carregar arquivos.");
+    } finally { setDriveLoading(false); }
+  }, [demoMode, selectedClient, driveConnected]);
+  useEffect(() => {
+    if (activeView === "documents" || activeView === "office") void loadFiles();
+  }, [activeView, loadFiles]);
+
+  async function createClient(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (demoMode || !supabase) { setNotice("Modo demonstração: conecte o Supabase para salvar clientes reais."); return; }
+    setSaving(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+      const { error } = await supabase.from("clients").insert({
+        owner_id: user.id, full_name: clientForm.full_name.trim(),
+        cpf: clientForm.cpf || null, email: clientForm.email || null,
+        phone: clientForm.phone || null, birth_date: clientForm.birth_date || null,
+        occupation: clientForm.occupation || null, notes: clientForm.notes || null
+      });
+      if (error) throw error;
+      setClientForm({ full_name: "", cpf: "", email: "", phone: "", birth_date: "", occupation: "", notes: "" });
+      setClientModal(false);
+      setNotice("Cliente cadastrado com sucesso.");
+      await loadData();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Não foi possível salvar o cliente.");
+    } finally { setSaving(false); }
+  }
+
+  async function createAttendance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (demoMode || !supabase) { setNotice("Modo demonstração: conecte o Supabase para salvar atendimentos reais."); return; }
+    setSaving(true);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+      const { error } = await supabase.from("attendances").insert({
+        ...attendanceForm, owner_id: user.id,
+        meeting_date: attendanceForm.meeting_date ? new Date(attendanceForm.meeting_date).toISOString() : null
+      });
+      if (error) throw error;
+      setAttendanceForm({
+        client_id: clients[0]?.id ?? "", title: "", area: "Cível", case_type: "",
+        urgency: "normal", status: "novo", meeting_date: "", client_statement: "",
+        case_summary: "", desired_outcome: "", next_step: "", notes: ""
+      });
+      setAttendanceModal(false);
+      setNotice("Ficha de atendimento registrada.");
+      await loadData();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Não foi possível salvar a ficha.");
+    } finally { setSaving(false); }
+  }
+
+  function connectDrive() {
+    if (demoMode) { setNotice("A conexão real do OneDrive será ativada após configurar Supabase e credenciais Microsoft."); return; }
+    window.location.href = "/api/microsoft/auth";
+  }
+
+  async function uploadDocument(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (demoMode) { setNotice("O upload fica disponível após conectar o OneDrive."); return; }
+    const form = event.currentTarget;
+    const input = form.elements.namedItem("file") as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file || !selectedClient) { setNotice("Selecione um cliente e um arquivo."); return; }
+    const data = new FormData();
+    data.append("clientId", selectedClient);
+    data.append("file", file);
+    setUploading(true);
+    try {
+      const response = await fetch("/api/microsoft/files", { method: "POST", body: data });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Falha no upload.");
+      form.reset();
+      setNotice("Arquivo enviado para o OneDrive.");
+      await loadFiles();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Falha no upload.");
+    } finally { setUploading(false); }
+  }
+
+  async function createOfficeFile(kind: "word" | "excel") {
+    if (demoMode || !driveConnected) { setNotice("Conecte o OneDrive para criar arquivos Word e Excel."); return; }
+    if (!selectedClient) { setNotice("Cadastre ou selecione um cliente primeiro."); return; }
+    setOfficeBusy(true);
+    try {
+      const response = await fetch("/api/microsoft/office", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clientId: selectedClient, kind, title: officeTitle })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível criar o arquivo.");
+      setOfficeTitle("");
+      setNotice(kind === "word" ? "Documento Word criado no OneDrive." : "Planilha Excel criada no OneDrive.");
+      await loadFiles();
+      if (result.file?.webUrl) window.open(result.file.webUrl, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Não foi possível criar o arquivo.");
+    } finally { setOfficeBusy(false); }
+  }
+
+  async function disconnectDrive() {
+    if (demoMode) return;
+    try {
+      const response = await fetch("/api/microsoft/disconnect", { method: "POST" });
+      if (!response.ok) throw new Error("Não foi possível desconectar.");
+      setDriveConnected(false); setDriveEmail(""); setFiles([]);
+      setNotice("OneDrive desconectado do CLAVIS.");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Falha ao desconectar.");
+    }
+  }
+
+  async function signOut() {
+    if (supabase) await supabase.auth.signOut();
+    window.location.href = "/login";
+  }
+
+  const activeTitle = titles[activeView];
+  const filteredClients = clients.filter((client) =>
+    [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase())
+  );
+  const inProgress = attendances.filter((item) => item.status === "em_andamento").length;
+  const urgent = attendances.filter((item) => item.urgency === "urgente" || item.urgency === "alta").length;
+  const completed = attendances.filter((item) => item.status === "concluido").length;
+  const clientName = (id: string) => clients.find((client) => client.id === id)?.full_name ?? "Cliente";
+  const officeFiles = files.filter((file) => /\.(docx|xlsx|doc|xls)$/i.test(file.name));
+
+  return (
+    <main className="app-shell">
+      <aside className="sidebar">
+        <BrandMark />
+        <div className="sidebar-section-label">ESCRITÓRIO</div>
+        <nav className="side-nav">
+          {navigation.map((item) => {
+            const Icon = item.icon;
+            return <button key={item.id} className={"nav-item " + (activeView === item.id ? "active" : "")} onClick={() => setActiveView(item.id)}>
+              <Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>
+              {item.id === "attendances" && attendances.length > 0 && <small>{attendances.length}</small>}
+            </button>;
+          })}
+        </nav>
+        <div className="sidebar-bottom">
+          <button className={"nav-item " + (activeView === "settings" ? "active" : "")} onClick={() => setActiveView("settings")}><Settings size={18} /><span>Configurações</span></button>
+          <div className="profile-card"><div className="profile-avatar">JD</div><div className="profile-meta"><strong>Administrador</strong><span>{demoMode ? "Modo demonstração" : userEmail || "Conta CLAVIS"}</span></div></div>
+          {!demoMode && <button className="logout-button" onClick={signOut}><LogOut size={16} /> Sair da conta</button>}
+        </div>
+      </aside>
+
+      <section className="main-area">
+        <header className="topbar">
+          <div><div className="eyebrow">AMBIENTE JURÍDICO</div><h1>{activeTitle}</h1></div>
+          <div className="topbar-actions"><div className="secure-indicator"><span /> Ambiente protegido</div><div className="topbar-avatar">JD</div></div>
+        </header>
+        {demoMode && <div className="demo-banner"><AlertCircle size={17} /><span><strong>Prévia demonstrativa.</strong> Os registros exibidos são fictícios. Configure o Supabase para salvar dados reais e habilitar o login.</span></div>}
+        {notice && <div className="notice-bar"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Fechar aviso"><X size={16} /></button></div>}
+
+        <div className="page-content">
+          {activeView === "overview" && <>
+            <div className="welcome-row"><div><h2>Seu escritório, em ordem.</h2><p>Acompanhe clientes, atendimentos e documentos em um só ambiente.</p></div><button className="button button-primary" onClick={() => setAttendanceModal(true)}><Plus size={17} /> Novo atendimento</button></div>
+            <div className="metrics-grid">
+              <article className="metric-card"><div className="metric-top"><span>Clientes cadastrados</span><div className="metric-icon"><Users size={18} /></div></div><strong>{clients.length}</strong><small>Base de clientes do escritório</small></article>
+              <article className="metric-card"><div className="metric-top"><span>Em andamento</span><div className="metric-icon"><Activity size={18} /></div></div><strong>{inProgress}</strong><small>Atendimentos em acompanhamento</small></article>
+              <article className="metric-card"><div className="metric-top"><span>Prioridade alta</span><div className="metric-icon gold"><AlertCircle size={18} /></div></div><strong>{urgent}</strong><small>Demandam atenção do escritório</small></article>
+              <article className="metric-card"><div className="metric-top"><span>Concluídos</span><div className="metric-icon"><CheckCircle2 size={18} /></div></div><strong>{completed}</strong><small>Atendimentos finalizados</small></article>
+            </div>
+            <div className="overview-grid">
+              <section className="panel recent-panel">
+                <div className="panel-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h3>Atendimentos recentes</h3></div><button className="subtle-link" onClick={() => setActiveView("attendances")}>Ver todos <ArrowUpRight size={15} /></button></div>
+                {attendances.length === 0 ? <div className="empty-state">Nenhum atendimento registrado ainda.</div> : <div className="recent-list">{attendances.slice(0, 5).map((item) =>
+                  <div className="recent-item" key={item.id}><div className="recent-file-icon"><FileText size={18} /></div><div className="recent-main"><strong>{item.title}</strong><span>{clientName(item.client_id)} · {item.area}</span></div><div className="recent-side"><span className={"status-badge " + item.status}>{statusLabel(item.status)}</span><small>{dateLabel(item.created_at)}</small></div></div>
+                )}</div>}
+              </section>
+              <section className="panel quick-panel"><div className="panel-heading"><div><span className="eyebrow">ATALHOS</span><h3>Acesso rápido</h3></div></div>
+                <button className="quick-action" onClick={() => setClientModal(true)}><span className="quick-icon"><Users size={18} /></span><span><strong>Cadastrar cliente</strong><small>Adicionar novo contato</small></span><ChevronRight size={17} /></button>
+                <button className="quick-action" onClick={() => setAttendanceModal(true)}><span className="quick-icon"><FileText size={18} /></span><span><strong>Nova ficha</strong><small>Registrar atendimento</small></span><ChevronRight size={17} /></button>
+                <button className="quick-action" onClick={() => setActiveView("documents")}><span className="quick-icon"><Cloud size={18} /></span><span><strong>Arquivos do OneDrive</strong><small>Documentos por cliente</small></span><ChevronRight size={17} /></button>
+              </section>
+            </div>
+            <section className="integration-strip"><div className="integration-symbol"><ShieldCheck size={22} /></div><div><strong>CLAVIS protege a organização do seu escritório.</strong><span>Dados separados por usuário, documentos no OneDrive e histórico de atendimentos.</span></div><button className="subtle-link" onClick={() => setActiveView("settings")}>Ver integrações <ArrowUpRight size={15} /></button></section>
+          </>}
+
+          {activeView === "clients" && <section className="panel page-panel">
+            <div className="list-toolbar"><div><span className="eyebrow">CADASTRO</span><h3>Base de clientes <span className="count-pill">{clients.length}</span></h3></div><div className="toolbar-actions"><div className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cliente..." /></div><button className="button button-primary" onClick={() => setClientModal(true)}><Plus size={17} /> Novo cliente</button></div></div>
+            {loading ? <div className="empty-state">Carregando clientes...</div> : filteredClients.length === 0 ? <div className="empty-state">Nenhum cliente encontrado. Cadastre o primeiro cliente do escritório.</div> : <div className="table-wrap"><table><thead><tr><th>CLIENTE</th><th>CONTATO</th><th>DOCUMENTO</th><th>CADASTRO</th><th></th></tr></thead><tbody>{filteredClients.map((client) =>
+              <tr key={client.id}><td><div className="table-person"><div className="person-avatar">{client.full_name.slice(0, 1).toUpperCase()}</div><div><strong>{client.full_name}</strong><small>{client.occupation || "Cliente"}</small></div></div></td><td><strong>{client.phone || "—"}</strong><small>{client.email || "Sem e-mail"}</small></td><td>{client.cpf || "—"}</td><td>{dateLabel(client.created_at)}</td><td><button className="icon-button" onClick={() => { setSelectedClient(client.id); setActiveView("documents"); }} aria-label="Abrir documentos"><ArrowUpRight size={17} /></button></td></tr>
+            )}</tbody></table></div>}
+          </section>}
+
+          {activeView === "attendances" && <section className="panel page-panel">
+            <div className="list-toolbar"><div><span className="eyebrow">REGISTROS DO ESCRITÓRIO</span><h3>Fichas de atendimento <span className="count-pill">{attendances.length}</span></h3></div><button className="button button-primary" onClick={() => setAttendanceModal(true)}><Plus size={17} /> Nova ficha</button></div>
+            {attendances.length === 0 ? <div className="empty-state">As fichas de atendimento aparecerão aqui após o primeiro registro.</div> : <div className="table-wrap"><table><thead><tr><th>ATENDIMENTO</th><th>CLIENTE</th><th>ÁREA</th><th>PRIORIDADE</th><th>STATUS</th><th>DATA</th><th></th></tr></thead><tbody>{attendances.map((item) =>
+              <tr key={item.id}><td><div className="table-person"><div className="recent-file-icon"><FileText size={17} /></div><div><strong>{item.title}</strong><small>{item.case_type || "Atendimento jurídico"}</small></div></div></td><td>{clientName(item.client_id)}</td><td>{item.area}</td><td><span className={"priority-text " + item.urgency}>{urgencyLabel(item.urgency)}</span></td><td><span className={"status-badge " + item.status}>{statusLabel(item.status)}</span></td><td>{dateLabel(item.created_at)}</td><td><button className="button button-small button-outline" onClick={() => setViewAttendance(item)}>Abrir ficha</button></td></tr>
+            )}</tbody></table></div>}
+          </section>}
+
+          {activeView === "documents" && <section className="panel page-panel">
+            <div className="list-toolbar"><div><span className="eyebrow">ARQUIVOS DO ESCRITÓRIO</span><h3>Documentos por cliente</h3><p>Arquivos organizados em pastas no OneDrive.</p></div><div className="toolbar-actions"><select className="select-control" value={selectedClient} onChange={(event) => setSelectedClient(event.target.value)}><option value="">Selecione um cliente</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.full_name}</option>)}</select>{!driveConnected && <button className="button button-primary" onClick={connectDrive}><Cloud size={17} /> Conectar OneDrive</button>}</div></div>
+            {!driveConnected ? <div className="connection-empty"><div className="connection-icon"><Cloud size={28} /></div><h4>Conecte o OneDrive do escritório</h4><p>Depois da autorização, o CLAVIS criará uma pasta para cada cliente e salvará os documentos diretamente na sua conta Microsoft.</p><button className="button button-primary" onClick={connectDrive}><Cloud size={17} /> Conectar conta Microsoft</button>{demoMode && <small>A conexão estará disponível após configurar as credenciais do projeto.</small>}</div> : <>
+              <div className="drive-connected"><span className="connected-dot" /><div><strong>OneDrive conectado</strong><small>{driveEmail}</small></div><button className="text-button" onClick={disconnectDrive}>Desconectar</button></div>
+              {!selectedClient ? <div className="empty-state">Cadastre e selecione um cliente para visualizar os arquivos.</div> : <>
+                <form className="upload-zone" onSubmit={uploadDocument}><div className="upload-symbol"><Upload size={21} /></div><div><strong>Adicionar documento ao cliente</strong><small>PDF, DOCX, XLSX, imagens e outros arquivos · até 100 MB</small></div><input type="file" name="file" required /><button className="button button-primary" disabled={uploading}>{uploading ? "Enviando..." : "Enviar arquivo"}</button></form>
+                <div className="files-heading"><strong>Arquivos de {clientName(selectedClient)}</strong><span>{files.length} arquivo(s)</span></div>
+                {driveLoading ? <div className="empty-state">Carregando arquivos...</div> : files.length === 0 ? <div className="empty-state">Esta pasta ainda não possui documentos.</div> : <div className="file-list">{files.map((file) =>
+                  <div className="file-row" key={file.id}><div className="file-type-icon"><File size={19} /></div><div className="file-info"><strong>{file.name}</strong><small>{fileSize(file.size)} · Atualizado em {dateLabel(file.lastModifiedDateTime)}</small></div>{file.webUrl && <a className="icon-button" href={file.webUrl} target="_blank" rel="noreferrer" aria-label="Abrir arquivo"><ArrowUpRight size={17} /></a>}</div>
+                )}</div>}
+              </>}
+            </>}
+          </section>}
+
+          {activeView === "office" && <section className="panel page-panel">
+            <div className="list-toolbar"><div><span className="eyebrow">MICROSOFT 365</span><h3>Central de documentos</h3><p>Crie arquivos para os clientes e continue a edição no Office para a Web.</p></div><select className="select-control" value={selectedClient} onChange={(event) => setSelectedClient(event.target.value)}><option value="">Selecione um cliente</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.full_name}</option>)}</select></div>
+            {!driveConnected ? <div className="connection-empty compact"><div className="connection-icon"><Cloud size={26} /></div><h4>OneDrive necessário</h4><p>Conecte sua conta Microsoft para criar e salvar arquivos Word e Excel.</p><button className="button button-primary" onClick={connectDrive}>Conectar OneDrive</button></div> : <>
+              <div className="office-cards">
+                <article className="office-card"><div className="office-app-icon word"><FileText size={25} /></div><span className="eyebrow">DOCUMENTO DE TEXTO</span><h4>Word</h4><p>Crie documentos jurídicos, minutas, declarações e relatórios vinculados ao cliente.</p><button className="button button-outline" disabled={officeBusy || !selectedClient} onClick={() => void createOfficeFile("word")}><FilePlus2 size={16} /> Criar documento Word</button></article>
+                <article className="office-card"><div className="office-app-icon excel"><FileSpreadsheet size={25} /></div><span className="eyebrow">PLANILHA</span><h4>Excel</h4><p>Crie planilhas de controle financeiro, prazos, despesas e acompanhamento de casos.</p><button className="button button-outline" disabled={officeBusy || !selectedClient} onClick={() => void createOfficeFile("excel")}><FilePlus2 size={16} /> Criar planilha Excel</button></article>
+              </div>
+              <div className="office-name-field"><label htmlFor="office-title">Nome do arquivo (opcional)</label><input id="office-title" value={officeTitle} onChange={(event) => setOfficeTitle(event.target.value)} placeholder="Ex.: Contrato de prestação de serviços" /></div>
+              <div className="office-note"><AlertCircle size={17} /><span>A edição completa abre no Word ou Excel para a Web, em uma nova guia. As alterações são salvas no OneDrive.</span></div>
+              <div className="files-heading"><strong>Arquivos recentes do cliente</strong><span>{officeFiles.length} arquivo(s)</span></div>
+              <div className="file-list">{officeFiles.map((file) =>
+                <div className="file-row" key={file.id}><div className="file-type-icon">{/\.xlsx?$/i.test(file.name) ? <FileSpreadsheet size={19} /> : <FileText size={19} />}</div><div className="file-info"><strong>{file.name}</strong><small>{fileSize(file.size)} · {dateLabel(file.lastModifiedDateTime)}</small></div>{file.webUrl && <a className="button button-small button-outline" href={file.webUrl} target="_blank" rel="noreferrer">Abrir no Office <ArrowUpRight size={14} /></a>}</div>
+              )}{officeFiles.length === 0 && <div className="empty-state">Nenhum documento Word ou Excel para este cliente ainda.</div>}</div>
+            </>}
+          </section>}
+
+          {activeView === "settings" && <section className="settings-grid">
+            <article className="panel settings-card"><div className="settings-card-icon"><ShieldCheck size={21} /></div><span className="eyebrow">CONTA E SEGURANÇA</span><h3>Ambiente CLAVIS</h3><p>Os dados de cada usuário são isolados pelas políticas de segurança do banco. A autenticação é gerenciada pelo Supabase.</p><div className="settings-detail"><span>Conta conectada</span><strong>{demoMode ? "Demonstração" : userEmail}</strong></div><div className="settings-detail"><span>Banco de dados</span><strong>{demoMode ? "Aguardando configuração" : "Supabase"}</strong></div></article>
+            <article className="panel settings-card"><div className="settings-card-icon"><Cloud size={21} /></div><span className="eyebrow">ARMAZENAMENTO</span><h3>Microsoft OneDrive</h3><p>Conecte a conta Microsoft do escritório para armazenar documentos por cliente.</p><div className="settings-detail"><span>Status</span><strong>{driveConnected ? "Conectado" : "Não conectado"}</strong></div>{driveConnected && <div className="settings-detail"><span>Conta</span><strong>{driveEmail}</strong></div>}<div className="settings-actions">{driveConnected ? <button className="button button-outline" onClick={disconnectDrive}>Desconectar OneDrive</button> : <button className="button button-primary" onClick={connectDrive}>Conectar OneDrive</button>}</div></article>
+            <article className="panel settings-card wide"><div className="settings-card-icon"><FileSpreadsheet size={21} /></div><span className="eyebrow">PRODUTIVIDADE</span><h3>Word e Excel</h3><p>O CLAVIS cria arquivos DOCX e XLSX no OneDrive. Para edição Microsoft completa, os arquivos são abertos no Office para a Web. A incorporação editável em iframe depende de aprovação e integração WOPI.</p><button className="subtle-link" onClick={() => setActiveView("office")}>Abrir central Word & Excel <ArrowUpRight size={15} /></button></article>
+          </section>}
+        </div>
+      </section>
+
+      {clientModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setClientModal(false); }}>
+        <section className="modal-card"><div className="modal-heading"><div><span className="eyebrow">NOVO REGISTRO</span><h3>Cadastrar cliente</h3></div><button className="icon-button" onClick={() => setClientModal(false)} aria-label="Fechar"><X size={18} /></button></div>
+          <form onSubmit={createClient}><div className="form-grid">
+            <label className="field-full">Nome completo *<input required value={clientForm.full_name} onChange={(event) => setClientForm({ ...clientForm, full_name: event.target.value })} placeholder="Nome do cliente" /></label>
+            <label>CPF<input value={clientForm.cpf} onChange={(event) => setClientForm({ ...clientForm, cpf: event.target.value })} placeholder="000.000.000-00" /></label>
+            <label>Data de nascimento<input type="date" value={clientForm.birth_date} onChange={(event) => setClientForm({ ...clientForm, birth_date: event.target.value })} /></label>
+            <label>E-mail<input type="email" value={clientForm.email} onChange={(event) => setClientForm({ ...clientForm, email: event.target.value })} placeholder="cliente@email.com" /></label>
+            <label>Telefone / WhatsApp<input value={clientForm.phone} onChange={(event) => setClientForm({ ...clientForm, phone: event.target.value })} placeholder="(00) 00000-0000" /></label>
+            <label className="field-full">Profissão<input value={clientForm.occupation} onChange={(event) => setClientForm({ ...clientForm, occupation: event.target.value })} placeholder="Profissão do cliente" /></label>
+            <label className="field-full">Observações<textarea rows={3} value={clientForm.notes} onChange={(event) => setClientForm({ ...clientForm, notes: event.target.value })} placeholder="Informações adicionais..." /></label>
+          </div><div className="modal-actions"><button type="button" className="button button-ghost" onClick={() => setClientModal(false)}>Cancelar</button><button className="button button-primary" disabled={saving}>{saving ? "Salvando..." : "Salvar cliente"}</button></div></form>
+        </section>
+      </div>}
+
+      {attendanceModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAttendanceModal(false); }}>
+        <section className="modal-card modal-large"><div className="modal-heading"><div><span className="eyebrow">FICHA JURÍDICA</span><h3>Novo atendimento</h3><p>Registre o primeiro contato e organize as próximas providências.</p></div><button className="icon-button" onClick={() => setAttendanceModal(false)} aria-label="Fechar"><X size={18} /></button></div>
+          {clients.length === 0 ? <div className="empty-state">Cadastre um cliente antes de abrir uma ficha de atendimento.<button className="button button-primary" onClick={() => { setAttendanceModal(false); setClientModal(true); }}>Cadastrar cliente</button></div> : <form onSubmit={createAttendance}><div className="form-grid">
+            <label>Cliente *<select required value={attendanceForm.client_id} onChange={(event) => setAttendanceForm({ ...attendanceForm, client_id: event.target.value })}>{clients.map((client) => <option key={client.id} value={client.id}>{client.full_name}</option>)}</select></label>
+            <label>Título do atendimento *<input required value={attendanceForm.title} onChange={(event) => setAttendanceForm({ ...attendanceForm, title: event.target.value })} placeholder="Ex.: Consulta inicial" /></label>
+            <label>Área jurídica<select value={attendanceForm.area} onChange={(event) => setAttendanceForm({ ...attendanceForm, area: event.target.value })}><option>Cível</option><option>Trabalhista</option><option>Família</option><option>Consumidor</option><option>Previdenciário</option><option>Criminal</option><option>Tributário</option><option>Empresarial</option><option>Outra</option></select></label>
+            <label>Tipo de demanda<input value={attendanceForm.case_type} onChange={(event) => setAttendanceForm({ ...attendanceForm, case_type: event.target.value })} placeholder="Consulta, processo, contrato..." /></label>
+            <label>Prioridade<select value={attendanceForm.urgency} onChange={(event) => setAttendanceForm({ ...attendanceForm, urgency: event.target.value })}><option value="baixa">Baixa</option><option value="normal">Normal</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label>
+            <label>Status<select value={attendanceForm.status} onChange={(event) => setAttendanceForm({ ...attendanceForm, status: event.target.value })}><option value="novo">Novo</option><option value="em_andamento">Em andamento</option><option value="aguardando">Aguardando</option><option value="concluido">Concluído</option><option value="arquivado">Arquivado</option></select></label>
+            <label className="field-full">Data do atendimento<input type="datetime-local" value={attendanceForm.meeting_date} onChange={(event) => setAttendanceForm({ ...attendanceForm, meeting_date: event.target.value })} /></label>
+            <label className="field-full">Relato do cliente<textarea rows={3} value={attendanceForm.client_statement} onChange={(event) => setAttendanceForm({ ...attendanceForm, client_statement: event.target.value })} placeholder="Registre o que o cliente relatou, com as informações relevantes..." /></label>
+            <label className="field-full">Resumo e análise inicial<textarea rows={3} value={attendanceForm.case_summary} onChange={(event) => setAttendanceForm({ ...attendanceForm, case_summary: event.target.value })} placeholder="Resumo objetivo do caso..." /></label>
+            <label className="field-full">Objetivo / resultado pretendido<textarea rows={2} value={attendanceForm.desired_outcome} onChange={(event) => setAttendanceForm({ ...attendanceForm, desired_outcome: event.target.value })} placeholder="O que o cliente espera alcançar?" /></label>
+            <label className="field-full">Próximos passos<textarea rows={2} value={attendanceForm.next_step} onChange={(event) => setAttendanceForm({ ...attendanceForm, next_step: event.target.value })} placeholder="Documentos a solicitar, análise, retorno, prazo..." /></label>
+            <label className="field-full">Observações internas<textarea rows={2} value={attendanceForm.notes} onChange={(event) => setAttendanceForm({ ...attendanceForm, notes: event.target.value })} placeholder="Anotações internas do escritório..." /></label>
+          </div><div className="modal-actions"><button type="button" className="button button-ghost" onClick={() => setAttendanceModal(false)}>Cancelar</button><button className="button button-primary" disabled={saving}>{saving ? "Salvando..." : "Salvar ficha de atendimento"}</button></div></form>}
+        </section>
+      </div>}
+
+      {viewAttendance && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewAttendance(null); }}>
+        <section className="modal-card modal-large">
+          <div className="modal-heading">
+            <div><span className="eyebrow">FICHA DE ATENDIMENTO</span><h3>{viewAttendance.title}</h3><p>{clientName(viewAttendance.client_id)} · Registrado em {dateLabel(viewAttendance.created_at)}</p></div>
+            <button className="icon-button" onClick={() => setViewAttendance(null)} aria-label="Fechar"><X size={18} /></button>
+          </div>
+          <div className="detail-grid">
+            <div className="detail-block"><span>Cliente</span><strong>{clientName(viewAttendance.client_id)}</strong></div>
+            <div className="detail-block"><span>Área jurídica</span><strong>{viewAttendance.area}</strong></div>
+            <div className="detail-block"><span>Prioridade</span><strong className={"priority-text " + viewAttendance.urgency}>{urgencyLabel(viewAttendance.urgency)}</strong></div>
+            <div className="detail-block"><span>Status</span><strong><span className={"status-badge " + viewAttendance.status}>{statusLabel(viewAttendance.status)}</span></strong></div>
+            <div className="detail-block"><span>Tipo de demanda</span><strong>{viewAttendance.case_type || "—"}</strong></div>
+            <div className="detail-block"><span>Data do atendimento</span><strong>{dateLabel(viewAttendance.meeting_date)}</strong></div>
+            <div className="detail-block detail-wide"><span>Relato do cliente</span><p>{viewAttendance.client_statement || "Não informado."}</p></div>
+            <div className="detail-block detail-wide"><span>Resumo e análise inicial</span><p>{viewAttendance.case_summary || "Não informado."}</p></div>
+            <div className="detail-block detail-wide"><span>Objetivo / resultado pretendido</span><p>{viewAttendance.desired_outcome || "Não informado."}</p></div>
+            <div className="detail-block detail-wide"><span>Próximos passos</span><p>{viewAttendance.next_step || "Não informado."}</p></div>
+            <div className="detail-block detail-wide"><span>Observações internas</span><p>{viewAttendance.notes || "Não informado."}</p></div>
+          </div>
+          <div className="modal-actions"><button className="button button-primary" onClick={() => setViewAttendance(null)}>Fechar ficha</button></div>
+        </section>
+      </div>}
+    </main>
+  );
+}
