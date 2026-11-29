@@ -85,6 +85,11 @@ function agendaStatusLabel(value: AgendaItem["status"]) {
   const labels = { pending: "Pendente", completed: "Concluído", cancelled: "Cancelado" };
   return labels[value] ?? value;
 }
+function localDateTimeFromIso(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 function dateTimeLabel(value?: string | null) {
   if (!value) return "—";
   return new Date(value).toLocaleString("pt-BR", {
@@ -155,6 +160,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   const [processMovements, setProcessMovements] = useState<ProcessMovement[]>([]);
   const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
   const [agendaModal, setAgendaModal] = useState(false);
+  const [editingAgendaItem, setEditingAgendaItem] = useState<AgendaItem | null>(null);
   const [agendaFilter, setAgendaFilter] = useState<"all" | "pending" | "today" | "overdue" | "completed">("all");
   const [agendaForm, setAgendaForm] = useState({
     title: "", description: "", category: "task" as AgendaItem["category"],
@@ -556,8 +562,18 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     setNotice("Processo removido do seu acompanhamento.");
   }
 
-  function openAgendaModal() {
-    setAgendaForm({
+  function openAgendaModal(item?: AgendaItem) {
+    setEditingAgendaItem(item ?? null);
+    setAgendaForm(item ? {
+      title: item.title,
+      description: item.description ?? "",
+      category: item.category,
+      priority: item.priority,
+      scheduled_at: localDateTimeFromIso(item.scheduled_at),
+      reminder_at: localDateTimeFromIso(item.reminder_at),
+      client_id: item.client_id ?? "",
+      process_id: item.process_id ?? ""
+    } : {
       title: "", description: "", category: "task", priority: "normal",
       scheduled_at: localDateTimeValue(), reminder_at: "", client_id: "", process_id: ""
     });
@@ -579,21 +595,28 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
       const { data: { user }, error: userError } = await supabase.auth.getUser();
       if (userError) throw userError;
       if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
-      const { error } = await supabase.from("agenda_items").insert({
-        owner_id: user.id,
+      const payload = {
         client_id: agendaForm.client_id || null,
         process_id: agendaForm.process_id || null,
         title: agendaForm.title.trim(),
         description: agendaForm.description.trim() || null,
         category: agendaForm.category,
         priority: agendaForm.priority,
-        status: "pending",
         scheduled_at: scheduledAt.toISOString(),
         reminder_at: reminderAt?.toISOString() ?? null
-      });
-      if (error) throw error;
+      };
+      if (editingAgendaItem) {
+        const { data, error } = await supabase.from("agenda_items")
+          .update(payload).eq("id", editingAgendaItem.id).select("id").maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error("Compromisso não encontrado ou sem permissão.");
+      } else {
+        const { error } = await supabase.from("agenda_items").insert({ ...payload, owner_id: user.id, status: "pending" });
+        if (error) throw error;
+      }
       setAgendaModal(false);
-      setNotice("Compromisso adicionado à agenda.");
+      setEditingAgendaItem(null);
+      setNotice(editingAgendaItem ? "Compromisso atualizado." : "Compromisso adicionado à agenda.");
       await loadData();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Não foi possível salvar o compromisso.");
@@ -812,7 +835,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
             <p>{activeView === "overview" ? "Aqui está o panorama do seu escritório." : "Gestão jurídica completa, segura e organizada."}</p>
           </div>
           <div className="topbar-actions">
-            <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente ou atendimento" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase(); const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundProcess = trackedProcesses.some((item) => [item.case_number, item.title, item.notes].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundAgenda = agendaItems.some((item) => [item.title, item.description].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundAgenda ? "agenda" : foundProcess ? "processes" : foundClient ? "clients" : "attendances"); } }} placeholder="Buscar processo, cliente ou documento..." /></label>
+            <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente, processo ou agenda" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase().trim(); if (!q) return; const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundProcess = trackedProcesses.some((item) => [item.case_number, item.title, item.notes].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundAgenda = agendaItems.some((item) => [item.title, item.description].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundAgenda ? "agenda" : foundProcess ? "processes" : foundClient ? "clients" : "attendances"); } }} placeholder="Buscar processo, cliente, prazo..." /></label>
             <button className="icon-button topbar-notification" onClick={() => setActiveView(agendaAttentionCount > 0 ? "agenda" : "processes")} aria-label="Notificações"><Bell size={18} />{(unreadMovementCount > 0 || agendaAttentionCount > 0) && <i />}</button>
             <div className="topbar-avatar-wrap"><div className="topbar-avatar">{initials}</div><ChevronDown size={16} className="topbar-chevron" /></div>
           </div>
@@ -886,7 +909,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
 
           {activeView === "agenda" && <section className="agenda-page">
             <div className="agenda-summary-grid">
-              <article className="metric-card"><div className="metric-top"><div className="metric-label"><AlertTriangle size={20} /><span>Prazos vencidos</span></div></div><strong>{overdueAgendaItems.length}</strong><small>Exigem atenção imediata</small></article>
+              <article className="metric-card"><div className="metric-top"><div className="metric-label"><AlertTriangle size={20} /><span>Pendências vencidas</span></div></div><strong>{overdueAgendaItems.length}</strong><small>Exigem atenção imediata</small></article>
               <article className="metric-card"><div className="metric-top"><div className="metric-label"><CalendarDays size={20} /><span>Para hoje</span></div></div><strong>{todayAgendaItems.length}</strong><small>Compromissos e tarefas</small></article>
               <article className="metric-card"><div className="metric-top"><div className="metric-label"><CalendarClock size={20} /><span>Próximos 7 dias</span></div></div><strong>{nextAgendaItems.length}</strong><small>Itens programados</small></article>
               <article className="metric-card"><div className="metric-top"><div className="metric-label"><Bell size={20} /><span>Lembretes pendentes</span></div></div><strong>{dueReminderCount}</strong><small>Horário de lembrete atingido</small></article>
@@ -917,6 +940,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
                       </div>
                     </div>
                     <div className="agenda-item-actions">
+                      <button className="button button-ghost button-small" onClick={() => openAgendaModal(item)}><Pencil size={13} /> Editar</button>
                       {item.status === "pending" && <button className="button button-outline button-small" onClick={() => void updateAgendaStatus(item, "completed")}><CheckCircle2 size={14} /> Concluir</button>}
                       {item.status === "completed" && <button className="button button-ghost button-small" onClick={() => void updateAgendaStatus(item, "pending")}>Reabrir</button>}
                       {item.status === "pending" && <button className="button button-ghost button-small" onClick={() => void updateAgendaStatus(item, "cancelled")}>Cancelar</button>}
@@ -1068,7 +1092,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
 
       {agendaModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAgendaModal(false); }}>
         <section className="modal-card modal-large">
-          <div className="modal-heading"><div><span className="eyebrow">AGENDA DO ESCRITÓRIO</span><h3>Novo compromisso</h3><p>Cadastre prazos, audiências, reuniões e tarefas.</p></div><button className="icon-button" onClick={() => setAgendaModal(false)} aria-label="Fechar"><X size={18} /></button></div>
+          <div className="modal-heading"><div><span className="eyebrow">AGENDA DO ESCRITÓRIO</span><h3>{editingAgendaItem ? "Editar compromisso" : "Novo compromisso"}</h3><p>Cadastre prazos, audiências, reuniões e tarefas.</p></div><button className="icon-button" onClick={() => { setAgendaModal(false); setEditingAgendaItem(null); }} aria-label="Fechar"><X size={18} /></button></div>
           <form onSubmit={saveAgendaItem}><div className="form-grid">
             <label className="field-full">Título *<input required minLength={2} maxLength={180} value={agendaForm.title} onChange={(event) => setAgendaForm({ ...agendaForm, title: event.target.value })} placeholder="Ex.: Prazo para apresentar contestação" /></label>
             <label>Tipo<select value={agendaForm.category} onChange={(event) => setAgendaForm({ ...agendaForm, category: event.target.value as AgendaItem["category"] })}><option value="deadline">Prazo</option><option value="hearing">Audiência</option><option value="meeting">Reunião</option><option value="task">Tarefa</option><option value="other">Outro</option></select></label>
@@ -1079,7 +1103,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
             <label>Processo (opcional)<select value={agendaForm.process_id} onChange={(event) => setAgendaForm({ ...agendaForm, process_id: event.target.value })}><option value="">Sem processo vinculado</option>{trackedProcesses.map((process) => <option key={process.id} value={process.id}>{process.case_number}</option>)}</select></label>
             <label className="field-full">Detalhes / observações<textarea rows={3} value={agendaForm.description} onChange={(event) => setAgendaForm({ ...agendaForm, description: event.target.value })} placeholder="Descreva o que precisa ser feito ou informações do compromisso..." /></label>
           </div><div className="pje-modal-note"><ShieldCheck size={16} /><span>O registro ficará vinculado à sua conta e poderá ser associado a um cliente e a um processo do seu próprio cadastro.</span></div>
-          <div className="modal-actions"><button type="button" className="button button-ghost" onClick={() => setAgendaModal(false)}>Cancelar</button><button className="button button-primary" disabled={saving}>{saving ? "Salvando..." : "Salvar na agenda"}</button></div></form>
+          <div className="modal-actions"><button type="button" className="button button-ghost" onClick={() => { setAgendaModal(false); setEditingAgendaItem(null); }}>Cancelar</button><button className="button button-primary" disabled={saving}>{saving ? "Salvando..." : editingAgendaItem ? "Salvar alterações" : "Salvar na agenda"}</button></div></form>
         </section>
       </div>}
 
