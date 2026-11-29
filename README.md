@@ -56,10 +56,8 @@ O CLAVIS cria arquivos .docx e .xlsx diretamente na pasta do cliente do OneDrive
 - Login por Supabase Auth.
 
 
-## Contas individuais e convites da equipe
+## Contas individuais e OneDrive por login
 
-O proprietário pode liberar novos acessos em Configurações > Equipe e acessos. O CLAVIS cria uma autorização de cadastro para o e-mail informado; o proprietário compartilha o link de cadastro com essa pessoa. O cadastro só é aceito para e-mails previamente liberados.
+O cadastro no CLAVIS é individual e não exige convite do proprietário. Cada advogado cria a própria conta, confirma o e-mail e entra com seu login.
 
-Cada login do CLAVIS possui seu próprio conjunto de clientes, atendimentos, documentos e conexão Microsoft. Cada membro conecta o próprio OneDrive usando OAuth delegado. A aplicação Microsoft Entra é registrada uma única vez para o CLAVIS, mas cada usuário autoriza individualmente a própria conta Microsoft. Não existe uma conta OneDrive compartilhada entre os membros.
-
-A conexão Microsoft é identificada pelo ID do usuário autenticado (microsoft_connections.user_id) e seu cache de tokens é criptografado no servidor. As políticas RLS mantêm os registros de cada usuário isolados.
+Clientes, fichas de atendimento, documentos e a conexão Microsoft são vinculados ao ID do usuário autenticado. As políticas RLS impedem que um login consulte os registros de outro. Cada advogado conecta a própria conta Microsoft por OAuth delegado; os arquivos são gravados no OneDrive autorizado por aquele usuário. O registro do aplicativo Microsoft Entra é único para o CLAVIS, mas a autorização e o OneDrive são individuais por login.
