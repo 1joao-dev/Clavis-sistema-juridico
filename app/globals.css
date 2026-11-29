@@ -232,8 +232,7 @@ body{font-family:'Inter',sans-serif;background:#080b0f}
 .login-submit>span,.login-submit>svg{position:relative;z-index:2}.login-submit:hover{transform:translateY(-2px);filter:brightness(1.07);box-shadow:0 10px 28px rgba(212,160,25,.23)}
 .login-form .text-button{transition:transform .2s ease,color .2s ease}
 .login-form .text-button:hover{transform:translateY(-2px);color:#f1d17e}
-.owner-signup-note{display:flex;align-items:center;gap:8px;padding:10px 11px;border:1px solid rgba(212,160,25,.22);border-radius:8px;background:rgba(212,160,25,.065);color:#e9c66c;font-size:10px;font-weight:700}
-.login-form input[readonly]{color:#e9c66c;cursor:default}
+
 .password-hint{color:#858d98;font-size:9px;font-weight:400;line-height:1.5}
 .login-shell-signup .login-card{border-color:rgba(226,177,61,.31);box-shadow:0 30px 100px rgba(0,0,0,.54),0 0 45px rgba(212,160,25,.08)}
 .login-shell-signup .login-glow{animation-duration:8s}
@@ -516,12 +515,3 @@ body{font-family:'Inter',sans-serif;background:#080b0f}
 @media(max-width:760px){.table-actions{min-width:100px}.table-actions .icon-button{width:29px;height:29px}.form-section-label{margin-top:2px}}
 
 
-.team-invite-form{display:flex;align-items:flex-end;gap:12px;margin-top:18px}
-.team-invite-form label{display:flex;flex:1;flex-direction:column;gap:7px;color:#aeb4bd;font-size:10px;font-weight:600}
-.team-invite-form input,.team-invite-link input{width:100%;min-width:0;min-height:39px;padding:0 11px;border:1px solid var(--line);border-radius:8px;background:#171a1f;color:var(--text);outline:none;font-size:11px}
-.team-invite-form input:focus,.team-invite-link input:focus{border-color:rgba(215,173,98,.58);box-shadow:0 0 0 3px rgba(215,173,98,.07)}
-.team-invite-link{display:flex;flex-direction:column;gap:9px;margin-top:16px;padding:13px;border:1px solid rgba(123,198,156,.2);border-radius:9px;background:rgba(123,198,156,.045)}
-.team-invite-link>span{color:#a9cdb7;font-size:10px;line-height:1.6}
-.team-invite-link>div{display:flex;align-items:center;gap:9px}
-.team-invite-link input{flex:1}
-@media(max-width:760px){.team-invite-form{align-items:stretch;flex-direction:column}.team-invite-link>div{align-items:stretch;flex-direction:column}.team-invite-link .button{width:100%}}
