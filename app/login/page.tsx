@@ -15,6 +15,7 @@ export default function LoginPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState(OWNER_EMAIL);
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -24,12 +25,17 @@ export default function LoginPage() {
     setMode(nextMode);
     if (nextMode === "signup") setEmail(OWNER_EMAIL);
     setPassword("");
+    setConfirmPassword("");
     setMessage("");
   }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!supabase) return;
+    if (mode === "signup" && password !== confirmPassword) {
+      setMessage("As senhas não coincidem. Confira os dois campos.");
+      return;
+    }
     setBusy(true);
     setMessage("");
     try {
@@ -110,6 +116,19 @@ export default function LoginPage() {
               </div>
               {mode === "signup" && <span className="password-hint">Use pelo menos 12 caracteres e uma senha exclusiva para o CLAVIS.</span>}
             </label>
+            {mode === "signup" && (
+              <label>Confirmar senha
+                <input
+                  type="password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  placeholder="Digite a senha novamente"
+                  minLength={12}
+                  autoComplete="new-password"
+                  required
+                />
+              </label>
+            )}
             <button className="button button-primary button-full login-submit" disabled={busy}>
               {busy ? "Aguarde..." : mode === "login" ? "Entrar no CLAVIS" : "Criar acesso de proprietário"}
               <ArrowRight size={17} />
