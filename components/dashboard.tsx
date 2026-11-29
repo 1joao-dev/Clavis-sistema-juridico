@@ -80,6 +80,7 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
   const [saving, setSaving] = useState(false);
   const [clientModal, setClientModal] = useState(false);
   const [attendanceModal, setAttendanceModal] = useState(false);
+  const [viewAttendance, setViewAttendance] = useState<Attendance | null>(null);
   const [notice, setNotice] = useState("");
   const [driveConnected, setDriveConnected] = useState(false);
   const [driveEmail, setDriveEmail] = useState("");
@@ -336,8 +337,8 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
 
           {activeView === "attendances" && <section className="panel page-panel">
             <div className="list-toolbar"><div><span className="eyebrow">REGISTROS DO ESCRITÓRIO</span><h3>Fichas de atendimento <span className="count-pill">{attendances.length}</span></h3></div><button className="button button-primary" onClick={() => setAttendanceModal(true)}><Plus size={17} /> Nova ficha</button></div>
-            {attendances.length === 0 ? <div className="empty-state">As fichas de atendimento aparecerão aqui após o primeiro registro.</div> : <div className="table-wrap"><table><thead><tr><th>ATENDIMENTO</th><th>CLIENTE</th><th>ÁREA</th><th>PRIORIDADE</th><th>STATUS</th><th>DATA</th></tr></thead><tbody>{attendances.map((item) =>
-              <tr key={item.id}><td><div className="table-person"><div className="recent-file-icon"><FileText size={17} /></div><div><strong>{item.title}</strong><small>{item.case_type || "Atendimento jurídico"}</small></div></div></td><td>{clientName(item.client_id)}</td><td>{item.area}</td><td><span className={"priority-text " + item.urgency}>{urgencyLabel(item.urgency)}</span></td><td><span className={"status-badge " + item.status}>{statusLabel(item.status)}</span></td><td>{dateLabel(item.created_at)}</td></tr>
+            {attendances.length === 0 ? <div className="empty-state">As fichas de atendimento aparecerão aqui após o primeiro registro.</div> : <div className="table-wrap"><table><thead><tr><th>ATENDIMENTO</th><th>CLIENTE</th><th>ÁREA</th><th>PRIORIDADE</th><th>STATUS</th><th>DATA</th><th></th></tr></thead><tbody>{attendances.map((item) =>
+              <tr key={item.id}><td><div className="table-person"><div className="recent-file-icon"><FileText size={17} /></div><div><strong>{item.title}</strong><small>{item.case_type || "Atendimento jurídico"}</small></div></div></td><td>{clientName(item.client_id)}</td><td>{item.area}</td><td><span className={"priority-text " + item.urgency}>{urgencyLabel(item.urgency)}</span></td><td><span className={"status-badge " + item.status}>{statusLabel(item.status)}</span></td><td>{dateLabel(item.created_at)}</td><td><button className="button button-small button-outline" onClick={() => setViewAttendance(item)}>Abrir ficha</button></td></tr>
             )}</tbody></table></div>}
           </section>}
 
@@ -409,6 +410,29 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
             <label className="field-full">Próximos passos<textarea rows={2} value={attendanceForm.next_step} onChange={(event) => setAttendanceForm({ ...attendanceForm, next_step: event.target.value })} placeholder="Documentos a solicitar, análise, retorno, prazo..." /></label>
             <label className="field-full">Observações internas<textarea rows={2} value={attendanceForm.notes} onChange={(event) => setAttendanceForm({ ...attendanceForm, notes: event.target.value })} placeholder="Anotações internas do escritório..." /></label>
           </div><div className="modal-actions"><button type="button" className="button button-ghost" onClick={() => setAttendanceModal(false)}>Cancelar</button><button className="button button-primary" disabled={saving}>{saving ? "Salvando..." : "Salvar ficha de atendimento"}</button></div></form>}
+        </section>
+      </div>}
+
+      {viewAttendance && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewAttendance(null); }}>
+        <section className="modal-card modal-large">
+          <div className="modal-heading">
+            <div><span className="eyebrow">FICHA DE ATENDIMENTO</span><h3>{viewAttendance.title}</h3><p>{clientName(viewAttendance.client_id)} · Registrado em {dateLabel(viewAttendance.created_at)}</p></div>
+            <button className="icon-button" onClick={() => setViewAttendance(null)} aria-label="Fechar"><X size={18} /></button>
+          </div>
+          <div className="detail-grid">
+            <div className="detail-block"><span>Cliente</span><strong>{clientName(viewAttendance.client_id)}</strong></div>
+            <div className="detail-block"><span>Área jurídica</span><strong>{viewAttendance.area}</strong></div>
+            <div className="detail-block"><span>Prioridade</span><strong className={"priority-text " + viewAttendance.urgency}>{urgencyLabel(viewAttendance.urgency)}</strong></div>
+            <div className="detail-block"><span>Status</span><strong><span className={"status-badge " + viewAttendance.status}>{statusLabel(viewAttendance.status)}</span></strong></div>
+            <div className="detail-block"><span>Tipo de demanda</span><strong>{viewAttendance.case_type || "—"}</strong></div>
+            <div className="detail-block"><span>Data do atendimento</span><strong>{dateLabel(viewAttendance.meeting_date)}</strong></div>
+            <div className="detail-block detail-wide"><span>Relato do cliente</span><p>{viewAttendance.client_statement || "Não informado."}</p></div>
+            <div className="detail-block detail-wide"><span>Resumo e análise inicial</span><p>{viewAttendance.case_summary || "Não informado."}</p></div>
+            <div className="detail-block detail-wide"><span>Objetivo / resultado pretendido</span><p>{viewAttendance.desired_outcome || "Não informado."}</p></div>
+            <div className="detail-block detail-wide"><span>Próximos passos</span><p>{viewAttendance.next_step || "Não informado."}</p></div>
+            <div className="detail-block detail-wide"><span>Observações internas</span><p>{viewAttendance.notes || "Não informado."}</p></div>
+          </div>
+          <div className="modal-actions"><button className="button button-primary" onClick={() => setViewAttendance(null)}>Fechar ficha</button></div>
         </section>
       </div>}
     </main>
