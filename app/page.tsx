@@ -9,8 +9,8 @@ export default async function HomePage() {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
-  const userRole = user.app_metadata?.clavis_role === "owner" ? "owner" : "member";
-  const displayName = userRole === "owner" ? "João" : String(user.user_metadata?.full_name ?? "Advogado");
+  const userRole = user.app_metadata?.clavis_role === "owner" ? "owner" : "lawyer";
+  const displayName = String(user.user_metadata?.full_name ?? (userRole === "owner" ? "João" : user.email?.split("@")[0] ?? "Advogado"));
 
   return <Dashboard userEmail={user.email ?? ""} userRole={userRole} displayName={displayName} />;
 }
