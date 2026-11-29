@@ -55,8 +55,8 @@ Depois de salvar as duas variáveis, faça um novo deployment de Production.
 - O callback OAuth deve permanecer exatamente igual ao URI cadastrado no Entra.
 
 
-## Uso com vários usuários do CLAVIS
+## Uso com contas individuais do CLAVIS
 
-O registro do aplicativo Microsoft Entra é feito uma única vez pelo responsável técnico. Depois disso, cada pessoa que tiver um login autorizado no CLAVIS deve abrir Word & Excel, clicar em Conectar minha conta Microsoft e entrar com a própria conta pessoal ou corporativa.
+O registro do aplicativo Microsoft Entra é feito uma única vez pelo responsável técnico. Cada advogado cria sua própria conta no CLAVIS sem convite e, depois de entrar, abre Word & Excel e clica em Conectar minha conta Microsoft.
 
-A autorização é delegada e individual: os arquivos são gravados no OneDrive da pessoa que conectou a conta. O CLAVIS armazena uma conexão por usuário autenticado, sem compartilhar tokens ou arquivos entre contas. O proprietário libera novos logins em Configurações > Equipe e acessos; a pessoa convidada deve criar a conta usando exatamente o e-mail autorizado.
+A autorização é delegada e individual: os arquivos são gravados no OneDrive da pessoa que conectou a conta. O CLAVIS armazena uma conexão por ID do usuário autenticado, sem compartilhar tokens ou arquivos entre logins. A conta usada para entrar no CLAVIS pode ter qualquer provedor de e-mail; a conta conectada ao OneDrive deve ser uma conta Microsoft, que também pode usar um endereço Gmail ou corporativo associado à Microsoft.
