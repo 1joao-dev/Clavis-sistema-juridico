@@ -130,7 +130,7 @@ export default function LoginPage() {
               </label>
             )}
             <button className="button button-primary button-full login-submit" disabled={busy}>
-              {busy ? "Aguarde..." : mode === "login" ? "Entrar no CLAVIS" : "Criar acesso de proprietário"}
+              <span>{busy ? "Aguarde..." : mode === "login" ? "Entrar no CLAVIS" : "Criar acesso de proprietário"}</span>
               <ArrowRight size={17} />
             </button>
             {message && <p className="form-message" role="status">{message}</p>}
