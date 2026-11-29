@@ -2,7 +2,7 @@ import { ConfidentialClientApplication } from "@azure/msal-node";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 
-export const MICROSOFT_SCOPES = ["openid", "profile", "offline_access", "User.Read", "Files.ReadWrite"];
+export const MICROSOFT_SCOPES = ["User.Read", "Files.ReadWrite"];
 
 export function createMicrosoftClient() {
   const clientId = process.env.MICROSOFT_CLIENT_ID;
@@ -150,7 +150,8 @@ export async function ensureClientFolder(userId: string, clientId: string) {
 
   const root = await ensureFolder(userId, null, "CLAVIS Legal Tech");
   const clients = await ensureFolder(userId, root.id, "Clientes");
-  const folder = await ensureFolder(userId, clients.id, client.id + " - " + client.full_name);
+  const safeClientName = client.full_name.replace(/[\\/:*?"<>|]/g, "-").replace(/[. ]+$/g, "").trim();
+  const folder = await ensureFolder(userId, clients.id, client.id + " - " + safeClientName);
   await admin.from("clients").update({ onedrive_folder_id: folder.id })
     .eq("id", client.id).eq("owner_id", userId);
   return folder;
