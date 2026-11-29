@@ -61,3 +61,10 @@ O CLAVIS cria arquivos .docx e .xlsx diretamente na pasta do cliente do OneDrive
 O cadastro no CLAVIS é individual e não exige convite do proprietário. Cada advogado cria a própria conta, confirma o e-mail e entra com seu login.
 
 Clientes, fichas de atendimento, documentos e a conexão Microsoft são vinculados ao ID do usuário autenticado. As políticas RLS impedem que um login consulte os registros de outro. Cada advogado conecta a própria conta Microsoft por OAuth delegado; os arquivos são gravados no OneDrive autorizado por aquele usuário. O registro do aplicativo Microsoft Entra é único para o CLAVIS, mas a autorização e o OneDrive são individuais por login.
+
+
+## Acompanhamento processual TJPI / PJe
+
+O CLAVIS inclui cadastro individual de processos e histórico de movimentações por usuário, com RLS e trilha de auditoria. Nesta etapa, as movimentações são registradas manualmente pelo advogado. O painel orienta a habilitação do PJe Push no próprio portal do TJPI, mas ainda não importa automaticamente os e-mails do PJe Push nem consulta o PJe em segundo plano. A automação depende de uma integração oficialmente autorizada pelo TJPI ou de uma solução de recebimento de e-mail autorizada por usuário.
+
+Não utilizar a API pública DataJud como fonte comercial: a Portaria CNJ nº 374/2026 restringe o consumo a fins legais, não comerciais e autorizados, e veda exploração comercial. Consulte `docs/TJPI_PJE_MONITORING.md` antes de ampliar a integração.
