@@ -14,7 +14,7 @@ begin
 
   if normalized_email = ''
      or length(normalized_email) > 254
-     or normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\\.[^[:space:]@]+$' then
+     or normalized_email !~ '^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$' then
     raise exception 'Informe um e-mail válido.';
   end if;
 

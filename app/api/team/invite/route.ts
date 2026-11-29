@@ -12,7 +12,7 @@ export async function POST(request: Request) {
 
     const body = await request.json() as { email?: unknown };
     const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email) || email.length > 254) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
       return NextResponse.json({ error: "Informe um e-mail válido." }, { status: 400 });
     }
     if (email === user.email?.toLowerCase()) {

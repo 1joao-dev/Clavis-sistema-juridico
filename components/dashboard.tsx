@@ -447,6 +447,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     if (!email) return;
 
     setInviteBusy(true);
+    setInviteUrl("");
     try {
       const response = await fetch("/api/team/invite", {
         method: "POST",
@@ -618,7 +619,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
 
               <section className="panel">
                 <div className="panel-heading"><div className="panel-title-with-icon"><FileText size={25} /><div><span className="eyebrow">ARQUIVOS DO ESCRITÓRIO</span><h3>Documentos recentes</h3></div></div><button className="subtle-link" onClick={() => setActiveView("documents")}>Ver todos <ArrowUpRight size={15} /></button></div>
-                {!driveConnected ? <div className="documents-connect"><div className="documents-connect-icon"><Cloud size={21} /></div><div><strong>Conecte o OneDrive</strong><span>Organize os documentos de cada cliente em um só lugar.</span></div><button className="button button-outline button-small" onClick={connectDrive}>Conectar</button></div> : files.length ? <div className="recent-list">{files.slice(0, 4).map((file) =>
+                {!driveConnected ? <div className="documents-connect"><div className="documents-connect-icon"><Cloud size={21} /></div><div><strong>Conecte o OneDrive</strong><span>Organize os documentos de cada cliente em um só lugar.</span></div><button className="button button-outline button-small" onClick={connectDrive}>Conectar sua conta</button></div> : files.length ? <div className="recent-list">{files.slice(0, 4).map((file) =>
                   <div className="recent-item" key={file.id}><div className="recent-file-icon"><FileText size={18} /></div><div className="recent-main"><strong>{file.name}</strong><span>{fileSize(file.size)} · {dateLabel(file.lastModifiedDateTime)}</span></div>{file.webUrl && <a className="icon-button" href={file.webUrl} target="_blank" rel="noreferrer" aria-label="Abrir documento"><ArrowUpRight size={16} /></a>}</div>
                 )}</div> : <div className="empty-state">Nenhum documento encontrado para o cliente selecionado.</div>}
               </section>
