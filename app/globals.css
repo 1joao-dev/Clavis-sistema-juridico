@@ -668,3 +668,5 @@ body{font-family:'Inter',sans-serif;background:#080b0f}
   .agenda-preview-info strong{font-size:10px}
   .agenda-preview-info span{font-size:8.5px}
 }
+
+.agenda-pending-tag{display:inline-flex;align-items:center;padding:3px 7px;border-radius:5px;background:rgba(215,173,98,.075);color:#cbb47f;font-size:9px;font-weight:700;line-height:1.2}
