@@ -65,7 +65,7 @@ function fileSize(value?: number) {
   return value < 1024 * 1024 ? Math.round(value / 1024) + " KB" : (value / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMode?: boolean; userEmail?: string }) {
+export default function Dashboard({ demoMode = false, userEmail = "", userRole = "member", displayName: suppliedDisplayName = "" }: { demoMode?: boolean; userEmail?: string; userRole?: string; displayName?: string }) {
   const supabase = useMemo(() => {
     if (demoMode || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
     return createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -311,7 +311,7 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
     const y = 146 - (item.count / maxTrend) * 106;
     return x + "," + y;
   }).join(" ");
-  const displayName = demoMode ? "João" : (userEmail.split("@")[0]?.split(/[._-]/)[0] || "Advogado");
+  const displayName = suppliedDisplayName || (demoMode || userRole === "owner" ? "João" : (userEmail.split("@")[0]?.split(/[._-]/)[0] || "Advogado"));
   const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
@@ -330,7 +330,7 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
         </nav>
         <div className="sidebar-bottom">
           <button className={"nav-item " + (activeView === "settings" ? "active" : "")} onClick={() => setActiveView("settings")}><Settings size={18} /><span>Configurações</span></button>
-          <div className="profile-card"><div className="profile-avatar">{initials}</div><div className="profile-meta"><strong>Administrador</strong><span>{demoMode ? "Modo demonstração" : userEmail || "Conta CLAVIS"}</span></div></div>
+          <div className="profile-card"><div className="profile-avatar">{initials}</div><div className="profile-meta"><strong>{userRole === "owner" ? "Proprietário" : demoMode ? "Administrador" : "Membro do escritório"}</strong><span>{demoMode ? "Modo demonstração" : userEmail || "Conta CLAVIS"}</span></div></div>
           {!demoMode && <button className="logout-button" onClick={signOut}><LogOut size={16} /> Sair da conta</button>}
         </div>
       </aside>
