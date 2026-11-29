@@ -1,11 +1,9 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { ArrowRight, Cloud, Eye, EyeOff, LockKeyhole, Scale, ShieldCheck } from "lucide-react";
 import BrandMark from "@/components/brand";
-
-const OWNER_EMAIL = "joaovictoroficiall2020@gmail.com";
 
 export default function LoginPage() {
   const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -13,17 +11,20 @@ export default function LoginPage() {
     process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   ) : null, [configured]);
   const [mode, setMode] = useState<"login" | "signup">("login");
-  const [email, setEmail] = useState(OWNER_EMAIL);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("mode") === "signup") setMode("signup");
+  }, []);
+
   function switchMode() {
     const nextMode = mode === "login" ? "signup" : "login";
     setMode(nextMode);
-    if (nextMode === "signup") setEmail(OWNER_EMAIL);
     setPassword("");
     setConfirmPassword("");
     setMessage("");
@@ -45,7 +46,7 @@ export default function LoginPage() {
         window.location.href = "/";
       } else {
         const { data, error } = await supabase.auth.signUp({
-          email: OWNER_EMAIL,
+          email: email.trim().toLowerCase(),
           password,
           options: { emailRedirectTo: window.location.origin + "/auth/callback" }
         });
@@ -53,11 +54,14 @@ export default function LoginPage() {
         if (data.session) {
           window.location.href = "/";
         } else {
-          setMessage("Cadastro iniciado. Confira sua caixa de entrada e confirme o e-mail para ativar o acesso de proprietário.");
+          setMessage("Cadastro iniciado. Confira sua caixa de entrada e confirme o e-mail para ativar seu acesso ao CLAVIS.");
         }
       }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Não foi possível autenticar.");
+      const errorMessage = error instanceof Error ? error.message : "Não foi possível autenticar.";
+      setMessage(errorMessage.includes("não possui um convite ativo")
+        ? "Este e-mail ainda não recebeu um convite. Peça ao proprietário para liberar seu acesso."
+        : errorMessage);
     } finally {
       setBusy(false);
     }
@@ -69,11 +73,11 @@ export default function LoginPage() {
       <section className="login-card">
         <BrandMark />
         <div className="login-heading">
-          <span className="eyebrow">{mode === "login" ? "ACESSO AO ESCRITÓRIO" : "CONFIGURAÇÃO INICIAL"}</span>
-          <h1>{mode === "login" ? "Acesse sua conta" : "Ative sua conta de proprietário"}</h1>
+          <span className="eyebrow">{mode === "login" ? "ACESSO AO ESCRITÓRIO" : "CADASTRO POR CONVITE"}</span>
+          <h1>{mode === "login" ? "Acesse sua conta" : "Crie sua conta no CLAVIS"}</h1>
           <p>{mode === "login"
             ? "Gerencie seus processos com segurança e eficiência."
-            : "O primeiro acesso é reservado ao proprietário principal do CLAVIS."}</p>
+            : "Use o e-mail que recebeu o convite do proprietário do escritório."}</p>
         </div>
         {!configured ? (
           <div className="setup-notice">
@@ -85,16 +89,15 @@ export default function LoginPage() {
             {mode === "signup" && (
               <div className="owner-signup-note">
                 <ShieldCheck size={15} />
-                <span>Cadastro inicial exclusivo do proprietário</span>
+                <span>Acesso liberado somente por convite</span>
               </div>
             )}
-            <label>{mode === "signup" ? "E-mail do proprietário" : "E-mail"}
+            <label>{mode === "signup" ? "E-mail do convite" : "E-mail"}
               <input
                 type="email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="seu@email.com"
-                readOnly={mode === "signup"}
                 autoComplete="email"
                 required
               />
@@ -130,12 +133,12 @@ export default function LoginPage() {
               </label>
             )}
             <button className="button button-primary button-full login-submit" disabled={busy}>
-              <span>{busy ? "Aguarde..." : mode === "login" ? "Entrar no CLAVIS" : "Criar acesso de proprietário"}</span>
+              <span>{busy ? "Aguarde..." : mode === "login" ? "Entrar no CLAVIS" : "Criar minha conta"}</span>
               <ArrowRight size={17} />
             </button>
             {message && <p className="form-message" role="status">{message}</p>}
             <button type="button" className="text-button" onClick={switchMode}>
-              {mode === "login" ? "Primeiro acesso do proprietário? Ativar conta" : "Já possui acesso? Entrar"}
+              {mode === "login" ? "Recebeu um convite? Criar conta" : "Já possui acesso? Entrar"}
             </button>
           </form>
         )}

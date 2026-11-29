@@ -54,3 +54,12 @@ O CLAVIS cria arquivos .docx e .xlsx diretamente na pasta do cliente do OneDrive
 - Listagem e upload de arquivos por cliente no OneDrive.
 - Criação de documentos Word e planilhas Excel.
 - Login por Supabase Auth.
+
+
+## Contas individuais e convites da equipe
+
+O proprietário pode liberar novos acessos em Configurações > Equipe e acessos. O CLAVIS cria uma autorização de cadastro para o e-mail informado; o proprietário compartilha o link de cadastro com essa pessoa. O cadastro só é aceito para e-mails previamente liberados.
+
+Cada login do CLAVIS possui seu próprio conjunto de clientes, atendimentos, documentos e conexão Microsoft. Cada membro conecta o próprio OneDrive usando OAuth delegado. A aplicação Microsoft Entra é registrada uma única vez para o CLAVIS, mas cada usuário autoriza individualmente a própria conta Microsoft. Não existe uma conta OneDrive compartilhada entre os membros.
+
+A conexão Microsoft é identificada pelo ID do usuário autenticado (microsoft_connections.user_id) e seu cache de tokens é criptografado no servidor. As políticas RLS mantêm os registros de cada usuário isolados.

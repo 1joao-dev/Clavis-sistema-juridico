@@ -53,3 +53,10 @@ Depois de salvar as duas variáveis, faça um novo deployment de Production.
 - Nunca coloque o Client Secret em código, em variáveis `NEXT_PUBLIC_*`, em commits ou em mensagens públicas.
 - O CLAVIS guarda o cache de tokens criptografado no Supabase; os tokens não são enviados ao navegador.
 - O callback OAuth deve permanecer exatamente igual ao URI cadastrado no Entra.
+
+
+## Uso com vários usuários do CLAVIS
+
+O registro do aplicativo Microsoft Entra é feito uma única vez pelo responsável técnico. Depois disso, cada pessoa que tiver um login autorizado no CLAVIS deve abrir Word & Excel, clicar em Conectar minha conta Microsoft e entrar com a própria conta pessoal ou corporativa.
+
+A autorização é delegada e individual: os arquivos são gravados no OneDrive da pessoa que conectou a conta. O CLAVIS armazena uma conexão por usuário autenticado, sem compartilhar tokens ou arquivos entre contas. O proprietário libera novos logins em Configurações > Equipe e acessos; a pessoa convidada deve criar a conta usando exatamente o e-mail autorizado.
