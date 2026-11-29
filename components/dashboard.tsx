@@ -3,8 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import {
-  AlertCircle, ArrowUpRight, Bell, CalendarDays, ChevronDown, Cloud, File,
-  FilePlus2, FileSpreadsheet, FileText, Folder, Gavel, LayoutDashboard, LogOut,
+  AlertCircle, AlertTriangle, ArrowUpRight, Bell, CalendarDays, ChevronDown,
+  Cloud, File, FilePlus2, FileSpreadsheet, FileText, Folder, House, LogOut,
   Plus, Scale, Search, Settings, ShieldCheck, Upload, Users, X
 } from "lucide-react";
 import BrandMark from "@/components/brand";
@@ -26,7 +26,7 @@ type DriveFile = {
 };
 
 const navigation = [
-  { id: "overview" as View, label: "Dashboard", icon: LayoutDashboard },
+  { id: "overview" as View, label: "Dashboard", icon: House },
   { id: "clients" as View, label: "Clientes", icon: Users },
   { id: "attendances" as View, label: "Atendimentos", icon: CalendarDays },
   { id: "documents" as View, label: "Documentos", icon: FileText },
@@ -355,7 +355,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
             <div className="metrics-grid">
               <article className="metric-card"><div className="metric-top"><div className="metric-label"><Folder size={24} /><span>Atendimentos ativos</span></div></div><strong>{inProgress}</strong><small>Em acompanhamento pelo escritório</small></article>
               <article className="metric-card"><div className="metric-top"><div className="metric-label"><CalendarDays size={24} /><span>Fichas em aberto</span></div></div><strong>{openItems}</strong><small>Novos, aguardando ou em andamento</small></article>
-              <article className="metric-card"><div className="metric-top"><div className="metric-label"><Gavel size={24} /><span>Prioridade alta</span></div></div><strong>{urgent}</strong><small>Precisam de atenção</small></article>
+              <article className="metric-card"><div className="metric-top"><div className="metric-label"><AlertTriangle size={24} /><span>Prioridade alta</span></div></div><strong>{urgent}</strong><small>Precisam de atenção</small></article>
               <article className="metric-card"><div className="metric-top"><div className="metric-label"><Users size={24} /><span>Clientes cadastrados</span></div></div><strong>{clients.length}</strong><small>Base de clientes do escritório</small></article>
             </div>
 
