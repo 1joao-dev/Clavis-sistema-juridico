@@ -5,17 +5,27 @@ import { createBrowserClient } from "@supabase/ssr";
 import { ArrowRight, Cloud, Eye, EyeOff, LockKeyhole, Scale, ShieldCheck } from "lucide-react";
 import BrandMark from "@/components/brand";
 
+const OWNER_EMAIL = "joaovictoroficiall2020@gmail.com";
+
 export default function LoginPage() {
   const configured = Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
   const supabase = useMemo(() => configured ? createBrowserClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   ) : null, [configured]);
   const [mode, setMode] = useState<"login" | "signup">("login");
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(OWNER_EMAIL);
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  function switchMode() {
+    const nextMode = mode === "login" ? "signup" : "login";
+    setMode(nextMode);
+    if (nextMode === "signup") setEmail(OWNER_EMAIL);
+    setPassword("");
+    setMessage("");
+  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,17 +34,21 @@ export default function LoginPage() {
     setMessage("");
     try {
       if (mode === "login") {
-        const { error } = await supabase.auth.signInWithPassword({ email, password });
+        const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (error) throw error;
         window.location.href = "/";
       } else {
         const { data, error } = await supabase.auth.signUp({
-          email, password,
+          email: OWNER_EMAIL,
+          password,
           options: { emailRedirectTo: window.location.origin + "/auth/callback" }
         });
         if (error) throw error;
-        if (data.session) window.location.href = "/";
-        else setMessage("Conta criada. Confira seu e-mail para confirmar o acesso.");
+        if (data.session) {
+          window.location.href = "/";
+        } else {
+          setMessage("Cadastro iniciado. Confira sua caixa de entrada e confirme o e-mail para ativar o acesso de proprietário.");
+        }
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Não foi possível autenticar.");
@@ -44,14 +58,16 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="login-shell">
-      <div className="login-glow" />
+    <main className={"login-shell " + (mode === "signup" ? "login-shell-signup" : "")}>
+      <div className="login-glow" aria-hidden="true" />
       <section className="login-card">
         <BrandMark />
         <div className="login-heading">
-          <span className="eyebrow">ACESSO AO ESCRITÓRIO</span>
-          <h1>{mode === "login" ? "Acesse sua conta" : "Crie seu acesso"}</h1>
-          <p>Gerencie seus processos com segurança e eficiência.</p>
+          <span className="eyebrow">{mode === "login" ? "ACESSO AO ESCRITÓRIO" : "CONFIGURAÇÃO INICIAL"}</span>
+          <h1>{mode === "login" ? "Acesse sua conta" : "Ative sua conta de proprietário"}</h1>
+          <p>{mode === "login"
+            ? "Gerencie seus processos com segurança e eficiência."
+            : "O primeiro acesso é reservado ao proprietário principal do CLAVIS."}</p>
         </div>
         {!configured ? (
           <div className="setup-notice">
@@ -60,17 +76,47 @@ export default function LoginPage() {
           </div>
         ) : (
           <form className="login-form" onSubmit={submit}>
-            <label>E-mail<input type="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="seu@email.com" required /></label>
+            {mode === "signup" && (
+              <div className="owner-signup-note">
+                <ShieldCheck size={15} />
+                <span>Cadastro inicial exclusivo do proprietário</span>
+              </div>
+            )}
+            <label>{mode === "signup" ? "E-mail do proprietário" : "E-mail"}
+              <input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="seu@email.com"
+                readOnly={mode === "signup"}
+                autoComplete="email"
+                required
+              />
+            </label>
             <label>Senha
               <div className="password-field">
-                <input type={showPassword ? "text" : "password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="Sua senha" minLength={8} required />
-                <button type="button" className="icon-button" onClick={() => setShowPassword(!showPassword)} aria-label="Mostrar senha">{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button>
+                <input
+                  type={showPassword ? "text" : "password"}
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder={mode === "signup" ? "Crie uma senha forte" : "Sua senha"}
+                  minLength={mode === "signup" ? 12 : undefined}
+                  autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                  required
+                />
+                <button type="button" className="icon-button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}>
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
               </div>
+              {mode === "signup" && <span className="password-hint">Use pelo menos 12 caracteres e uma senha exclusiva para o CLAVIS.</span>}
             </label>
-            <button className="button button-primary button-full" disabled={busy}>{busy ? "Aguarde..." : mode === "login" ? "Entrar no CLAVIS" : "Criar conta"}<ArrowRight size={17} /></button>
-            {message && <p className="form-message">{message}</p>}
-            <button type="button" className="text-button" onClick={() => { setMode(mode === "login" ? "signup" : "login"); setMessage(""); }}>
-              {mode === "login" ? "Ainda não tem acesso? Criar conta" : "Já possui acesso? Entrar"}
+            <button className="button button-primary button-full login-submit" disabled={busy}>
+              {busy ? "Aguarde..." : mode === "login" ? "Entrar no CLAVIS" : "Criar acesso de proprietário"}
+              <ArrowRight size={17} />
+            </button>
+            {message && <p className="form-message" role="status">{message}</p>}
+            <button type="button" className="text-button" onClick={switchMode}>
+              {mode === "login" ? "Primeiro acesso do proprietário? Ativar conta" : "Já possui acesso? Entrar"}
             </button>
           </form>
         )}
