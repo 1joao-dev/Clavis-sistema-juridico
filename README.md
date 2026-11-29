@@ -68,3 +68,8 @@ Clientes, fichas de atendimento, documentos e a conexão Microsoft são vinculad
 O CLAVIS inclui cadastro individual de processos e histórico de movimentações por usuário, com RLS e trilha de auditoria. Nesta etapa, as movimentações são registradas manualmente pelo advogado. O painel orienta a habilitação do PJe Push no próprio portal do TJPI, mas ainda não importa automaticamente os e-mails do PJe Push nem consulta o PJe em segundo plano. A automação depende de uma integração oficialmente autorizada pelo TJPI ou de uma solução de recebimento de e-mail autorizada por usuário.
 
 Não utilizar a API pública DataJud como fonte comercial: a Portaria CNJ nº 374/2026 restringe o consumo a fins legais, não comerciais e autorizados, e veda exploração comercial. Consulte `docs/TJPI_PJE_MONITORING.md` antes de ampliar a integração.
+
+
+## Agenda, prazos e tarefas
+
+O CLAVIS oferece uma agenda individual por usuário para cadastrar prazos, audiências, reuniões e tarefas, associando cada registro opcionalmente a um cliente e a um processo. Inclui prioridade, data/hora, horário de lembrete, filtros, edição, conclusão, reabertura e sinalização de pendências vencidas. Os dados são protegidos por RLS e trilha de auditoria. Nesta etapa, os lembretes ficam registrados e visíveis dentro do sistema; envio externo por e-mail ou push ainda não está habilitado.
