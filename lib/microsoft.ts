@@ -19,6 +19,13 @@ export function microsoftRedirectUri() {
   return new URL("/api/microsoft/callback", baseUrl).toString();
 }
 
+export function assertMicrosoftConfiguration() {
+  createMicrosoftClient();
+  microsoftRedirectUri();
+  stateSecret();
+  encryptionKey();
+}
+
 function stateSecret() {
   const secret = process.env.MICROSOFT_STATE_SECRET;
   if (!secret || secret.length < 32) throw new Error("MICROSOFT_STATE_SECRET precisa ter ao menos 32 caracteres.");
