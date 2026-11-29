@@ -3,10 +3,9 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import {
-  AlertCircle, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronDown,
-  ChevronRight, Cloud, File, FilePlus2, FileSpreadsheet, FileText, Folder,
-  FolderOpen, Gavel, LayoutDashboard, LogOut, Plus, Scale, Search, Settings,
-  ShieldCheck, Upload, Users, X
+  AlertCircle, ArrowUpRight, Bell, CalendarDays, ChevronDown, Cloud, File,
+  FilePlus2, FileSpreadsheet, FileText, Folder, Gavel, LayoutDashboard, LogOut,
+  Plus, Scale, Search, Settings, ShieldCheck, Upload, Users, X
 } from "lucide-react";
 import BrandMark from "@/components/brand";
 
