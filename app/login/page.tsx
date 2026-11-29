@@ -2,7 +2,7 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
-import { ArrowRight, Eye, EyeOff, LockKeyhole } from "lucide-react";
+import { ArrowRight, Cloud, Eye, EyeOff, LockKeyhole, Scale, ShieldCheck } from "lucide-react";
 import BrandMark from "@/components/brand";
 
 export default function LoginPage() {
@@ -50,8 +50,8 @@ export default function LoginPage() {
         <BrandMark />
         <div className="login-heading">
           <span className="eyebrow">ACESSO AO ESCRITÓRIO</span>
-          <h1>{mode === "login" ? "Bem-vindo de volta." : "Crie seu acesso."}</h1>
-          <p>Organização jurídica com segurança e clareza.</p>
+          <h1>{mode === "login" ? "Acesse sua conta" : "Crie seu acesso"}</h1>
+          <p>Gerencie seus processos com segurança e eficiência.</p>
         </div>
         {!configured ? (
           <div className="setup-notice">
@@ -74,7 +74,19 @@ export default function LoginPage() {
             </button>
           </form>
         )}
-        <p className="login-footnote">CLAVIS Legal Tech · Ambiente privado</p>
+        <div className="login-security-note"><LockKeyhole size={14} /><span>Ambiente privado e protegido</span></div>
+        <p className="login-footnote">CLAVIS Legal Tech · Gestão jurídica segura</p>
+      </section>
+      <section className="login-hero">
+        <div className="login-hero-mark"><BrandMark compact /></div>
+        <span className="eyebrow">CLAVIS · LEGAL TECH</span>
+        <h2>Gestão jurídica <span>com confiança.</span></h2>
+        <p>Uma plataforma para organizar o trabalho do escritório com cuidado especial à confidencialidade, aos documentos e à rotina jurídica.</p>
+        <div className="login-features">
+          <div className="login-feature"><ShieldCheck size={22} /><div><strong>Segurança avançada</strong><span>Controle de acesso e dados protegidos.</span></div></div>
+          <div className="login-feature"><Scale size={22} /><div><strong>Gestão de atendimentos</strong><span>Fichas, clientes e histórico organizado.</span></div></div>
+          <div className="login-feature"><Cloud size={22} /><div><strong>Documentos conectados</strong><span>Arquivos organizados com OneDrive.</span></div></div>
+        </div>
       </section>
     </main>
   );

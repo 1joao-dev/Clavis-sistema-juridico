@@ -3,8 +3,8 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import {
-  Activity, AlertCircle, ArrowUpRight, BriefcaseBusiness, CheckCircle2,
-  ChevronRight, Cloud, File, FilePlus2, FileSpreadsheet, FileText,
+  AlertCircle, ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, CheckCircle2,
+  ChevronRight, Clock3, Cloud, File, FilePlus2, FileSpreadsheet, FileText,
   FolderOpen, LayoutDashboard, LogOut, Plus, Search, Settings, ShieldCheck,
   Upload, Users, X
 } from "lucide-react";
@@ -27,7 +27,7 @@ type DriveFile = {
 };
 
 const navigation = [
-  { id: "overview" as View, label: "Visão geral", icon: LayoutDashboard },
+  { id: "overview" as View, label: "Dashboard", icon: LayoutDashboard },
   { id: "clients" as View, label: "Clientes", icon: Users },
   { id: "attendances" as View, label: "Atendimentos", icon: BriefcaseBusiness },
   { id: "documents" as View, label: "Documentos", icon: FolderOpen },
@@ -148,7 +148,7 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
     } finally { setDriveLoading(false); }
   }, [demoMode, selectedClient, driveConnected]);
   useEffect(() => {
-    if (activeView === "documents" || activeView === "office") void loadFiles();
+    if (activeView === "documents" || activeView === "office" || activeView === "overview") void loadFiles();
   }, [activeView, loadFiles]);
 
   async function createClient(event: FormEvent<HTMLFormElement>) {
@@ -270,9 +270,49 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
   );
   const inProgress = attendances.filter((item) => item.status === "em_andamento").length;
   const urgent = attendances.filter((item) => item.urgency === "urgente" || item.urgency === "alta").length;
-  const completed = attendances.filter((item) => item.status === "concluido").length;
+  const openItems = attendances.filter((item) => !["concluido", "arquivado"].includes(item.status)).length;
   const clientName = (id: string) => clients.find((client) => client.id === id)?.full_name ?? "Cliente";
   const officeFiles = files.filter((file) => /\.(docx|xlsx|doc|xls)$/i.test(file.name));
+  const filteredAttendances = attendances.filter((item) =>
+    [item.title, item.area, item.case_type, clientName(item.client_id)].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase())
+  );
+  const attentionItems = attendances.filter((item) =>
+    ["urgente", "alta"].includes(item.urgency) || ["aguardando", "novo"].includes(item.status)
+  ).slice(0, 4);
+  const areaPalette = ["#D4A019", "#8B5CF6", "#3B82F6", "#22C55E", "#D946EF", "#858B96"];
+  const areaCounts = Object.entries(attendances.reduce<Record<string, number>>((counts, item) => {
+    counts[item.area || "Outra"] = (counts[item.area || "Outra"] || 0) + 1;
+    return counts;
+  }, {})).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const areaTotal = areaCounts.reduce((sum, item) => sum + item[1], 0);
+  let areaCursor = 0;
+  const areaGradient = areaTotal
+    ? "conic-gradient(" + areaCounts.map(([name, count], index) => {
+        const start = areaCursor;
+        areaCursor += (count / areaTotal) * 360;
+        return areaPalette[index % areaPalette.length] + " " + start + "deg " + areaCursor + "deg";
+      }).join(", ") + ")"
+    : "conic-gradient(#292d34 0deg 360deg)";
+  const trendMonths = Array.from({ length: 6 }, (_, index) => {
+    const date = new Date();
+    date.setDate(1);
+    date.setMonth(date.getMonth() - (5 - index));
+    const count = attendances.filter((item) => {
+      const value = item.created_at || item.meeting_date;
+      if (!value) return false;
+      const created = new Date(value);
+      return created.getFullYear() === date.getFullYear() && created.getMonth() === date.getMonth();
+    }).length;
+    return { label: date.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""), count };
+  });
+  const maxTrend = Math.max(1, ...trendMonths.map((item) => item.count));
+  const trendPoints = trendMonths.map((item, index) => {
+    const x = 34 + index * 86;
+    const y = 146 - (item.count / maxTrend) * 106;
+    return x + "," + y;
+  }).join(" ");
+  const displayName = demoMode ? "João" : (userEmail.split("@")[0]?.split(/[._-]/)[0] || "Advogado");
+  const initials = displayName.slice(0, 2).toUpperCase();
 
   return (
     <main className="app-shell">
@@ -290,42 +330,88 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
         </nav>
         <div className="sidebar-bottom">
           <button className={"nav-item " + (activeView === "settings" ? "active" : "")} onClick={() => setActiveView("settings")}><Settings size={18} /><span>Configurações</span></button>
-          <div className="profile-card"><div className="profile-avatar">JD</div><div className="profile-meta"><strong>Administrador</strong><span>{demoMode ? "Modo demonstração" : userEmail || "Conta CLAVIS"}</span></div></div>
+          <div className="profile-card"><div className="profile-avatar">{initials}</div><div className="profile-meta"><strong>Administrador</strong><span>{demoMode ? "Modo demonstração" : userEmail || "Conta CLAVIS"}</span></div></div>
           {!demoMode && <button className="logout-button" onClick={signOut}><LogOut size={16} /> Sair da conta</button>}
         </div>
       </aside>
 
       <section className="main-area">
         <header className="topbar">
-          <div><div className="eyebrow">AMBIENTE JURÍDICO</div><h1>{activeTitle}</h1></div>
-          <div className="topbar-actions"><div className="secure-indicator"><span /> Ambiente protegido</div><div className="topbar-avatar">JD</div></div>
+          <div className="topbar-heading">
+            <div className="eyebrow">CLAVIS · AMBIENTE JURÍDICO</div>
+            <h1>{activeView === "overview" ? "Olá, Dr. " + displayName : activeTitle}<span className="verified-mark"><ShieldCheck size={15} fill="currentColor" /></span></h1>
+            <p>{activeView === "overview" ? "Aqui está o panorama do seu escritório." : "Gestão jurídica completa, segura e organizada."}</p>
+          </div>
+          <div className="topbar-actions">
+            <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente ou atendimento" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase(); const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundClient ? "clients" : "attendances"); } }} placeholder="Buscar cliente ou atendimento..." /></label>
+            <button className="icon-button topbar-notification" onClick={() => setNotice("Você está em dia. Não há notificações novas.")} aria-label="Notificações"><Bell size={18} /><i /></button>
+            <div className="topbar-avatar">{initials}</div>
+          </div>
         </header>
         {demoMode && <div className="demo-banner"><AlertCircle size={17} /><span><strong>Prévia demonstrativa.</strong> Os registros exibidos são fictícios. Configure o Supabase para salvar dados reais e habilitar o login.</span></div>}
         {notice && <div className="notice-bar"><span>{notice}</span><button onClick={() => setNotice("")} aria-label="Fechar aviso"><X size={16} /></button></div>}
 
         <div className="page-content">
           {activeView === "overview" && <>
-            <div className="welcome-row"><div><h2>Seu escritório, em ordem.</h2><p>Acompanhe clientes, atendimentos e documentos em um só ambiente.</p></div><button className="button button-primary" onClick={() => setAttendanceModal(true)}><Plus size={17} /> Novo atendimento</button></div>
+            <div className="welcome-row">
+              <div><span className="eyebrow">PANORAMA DO ESCRITÓRIO</span><h2>Seu escritório, em ordem.</h2><p>Informações importantes e atividades recentes em um só lugar.</p></div>
+              <button className="button button-primary" onClick={() => setAttendanceModal(true)}><Plus size={17} /> Novo atendimento</button>
+            </div>
             <div className="metrics-grid">
+              <article className="metric-card"><div className="metric-top"><span>Atendimentos ativos</span><div className="metric-icon"><BriefcaseBusiness size={18} /></div></div><strong>{inProgress}</strong><small>Em acompanhamento pelo escritório</small></article>
+              <article className="metric-card"><div className="metric-top"><span>Fichas em aberto</span><div className="metric-icon"><Clock3 size={18} /></div></div><strong>{openItems}</strong><small>Novos, aguardando ou em andamento</small></article>
+              <article className="metric-card"><div className="metric-top"><span>Prioridade alta</span><div className="metric-icon gold"><AlertCircle size={18} /></div></div><strong>{urgent}</strong><small>Precisam de atenção</small></article>
               <article className="metric-card"><div className="metric-top"><span>Clientes cadastrados</span><div className="metric-icon"><Users size={18} /></div></div><strong>{clients.length}</strong><small>Base de clientes do escritório</small></article>
-              <article className="metric-card"><div className="metric-top"><span>Em andamento</span><div className="metric-icon"><Activity size={18} /></div></div><strong>{inProgress}</strong><small>Atendimentos em acompanhamento</small></article>
-              <article className="metric-card"><div className="metric-top"><span>Prioridade alta</span><div className="metric-icon gold"><AlertCircle size={18} /></div></div><strong>{urgent}</strong><small>Demandam atenção do escritório</small></article>
-              <article className="metric-card"><div className="metric-top"><span>Concluídos</span><div className="metric-icon"><CheckCircle2 size={18} /></div></div><strong>{completed}</strong><small>Atendimentos finalizados</small></article>
             </div>
-            <div className="overview-grid">
-              <section className="panel recent-panel">
-                <div className="panel-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h3>Atendimentos recentes</h3></div><button className="subtle-link" onClick={() => setActiveView("attendances")}>Ver todos <ArrowUpRight size={15} /></button></div>
-                {attendances.length === 0 ? <div className="empty-state">Nenhum atendimento registrado ainda.</div> : <div className="recent-list">{attendances.slice(0, 5).map((item) =>
-                  <div className="recent-item" key={item.id}><div className="recent-file-icon"><FileText size={18} /></div><div className="recent-main"><strong>{item.title}</strong><span>{clientName(item.client_id)} · {item.area}</span></div><div className="recent-side"><span className={"status-badge " + item.status}>{statusLabel(item.status)}</span><small>{dateLabel(item.created_at)}</small></div></div>
-                )}</div>}
+
+            <div className="dashboard-charts-grid">
+              <section className="panel chart-panel">
+                <div className="panel-heading"><div><span className="eyebrow">VISÃO POR ESPECIALIDADE</span><h3>Atendimentos por área</h3></div><span className="chart-caption">{attendances.length} fichas</span></div>
+                <div className="donut-layout">
+                  <div className="donut-chart" style={{ background: areaGradient }}><div className="donut-center"><strong>{attendances.length}</strong><span>Fichas</span></div></div>
+                  <div className="chart-legend">
+                    {areaCounts.length ? areaCounts.map(([name, count], index) => <div className="legend-row" key={name}><span className="legend-dot" style={{ background: areaPalette[index % areaPalette.length] }} /><span>{name}</span><strong>{Math.round((count / areaTotal) * 100)}%</strong></div>) : <div className="chart-empty">As áreas aparecerão após os primeiros atendimentos.</div>}
+                  </div>
+                </div>
               </section>
-              <section className="panel quick-panel"><div className="panel-heading"><div><span className="eyebrow">ATALHOS</span><h3>Acesso rápido</h3></div></div>
-                <button className="quick-action" onClick={() => setClientModal(true)}><span className="quick-icon"><Users size={18} /></span><span><strong>Cadastrar cliente</strong><small>Adicionar novo contato</small></span><ChevronRight size={17} /></button>
-                <button className="quick-action" onClick={() => setAttendanceModal(true)}><span className="quick-icon"><FileText size={18} /></span><span><strong>Nova ficha</strong><small>Registrar atendimento</small></span><ChevronRight size={17} /></button>
-                <button className="quick-action" onClick={() => setActiveView("documents")}><span className="quick-icon"><Cloud size={18} /></span><span><strong>Arquivos do OneDrive</strong><small>Documentos por cliente</small></span><ChevronRight size={17} /></button>
+
+              <section className="panel chart-panel">
+                <div className="panel-heading"><div><span className="eyebrow">MOVIMENTAÇÃO</span><h3>Evolução dos atendimentos</h3></div><span className="chart-caption">Últimos 6 meses</span></div>
+                <div className="trend-chart">
+                  <div className="trend-axis"><span>{maxTrend}</span><span>{Math.ceil(maxTrend / 2)}</span><span>0</span></div>
+                  <svg viewBox="0 0 480 170" role="img" aria-label="Evolução mensal dos atendimentos">
+                    <defs><linearGradient id="trendFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#D4A019" stopOpacity=".34" /><stop offset="100%" stopColor="#D4A019" stopOpacity="0" /></linearGradient></defs>
+                    {[40, 93, 146].map((y) => <line key={y} x1="30" y1={y} x2="460" y2={y} stroke="rgba(255,255,255,.08)" strokeDasharray="4 6" />)}
+                    <polygon points={"34,146 " + trendPoints + " 464,146"} fill="url(#trendFill)" />
+                    <polyline points={trendPoints} fill="none" stroke="#E8B33D" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                    {trendMonths.map((item, index) => <circle key={item.label + index} cx={34 + index * 86} cy={146 - (item.count / maxTrend) * 106} r="4" fill="#F6D98D" stroke="#B87912" strokeWidth="2" />)}
+                  </svg>
+                </div>
+                <div className="trend-months">{trendMonths.map((item, index) => <span key={item.label + index}>{item.label}</span>)}</div>
               </section>
             </div>
-            <section className="integration-strip"><div className="integration-symbol"><ShieldCheck size={22} /></div><div><strong>CLAVIS protege a organização do seu escritório.</strong><span>Dados separados por usuário, documentos no OneDrive e histórico de atendimentos.</span></div><button className="subtle-link" onClick={() => setActiveView("settings")}>Ver integrações <ArrowUpRight size={15} /></button></section>
+
+            <div className="dashboard-bottom-grid">
+              <section className="panel">
+                <div className="panel-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h3>Atendimentos que exigem atenção</h3></div><button className="subtle-link" onClick={() => setActiveView("attendances")}>Ver todos <ArrowUpRight size={15} /></button></div>
+                {attentionItems.length ? <div className="attention-list">{attentionItems.map((item) =>
+                  <div className="attention-row" key={item.id}>
+                    <div className="attention-icon"><CalendarDays size={17} /></div>
+                    <div className="attention-main"><strong>{item.title}</strong><span>{clientName(item.client_id)} · {item.area}</span></div>
+                    <div className="attention-meta"><span className={"priority-pill " + item.urgency}>{urgencyLabel(item.urgency)}</span><small>{dateLabel(item.meeting_date || item.created_at)}</small></div>
+                  </div>
+                )}</div> : <div className="empty-state">Nenhum atendimento prioritário no momento.</div>}
+              </section>
+
+              <section className="panel">
+                <div className="panel-heading"><div><span className="eyebrow">ARQUIVOS DO ESCRITÓRIO</span><h3>Documentos recentes</h3></div><button className="subtle-link" onClick={() => setActiveView("documents")}>Ver todos <ArrowUpRight size={15} /></button></div>
+                {!driveConnected ? <div className="documents-connect"><div className="documents-connect-icon"><Cloud size={21} /></div><div><strong>Conecte o OneDrive</strong><span>Organize os documentos de cada cliente em um só lugar.</span></div><button className="button button-outline button-small" onClick={connectDrive}>Conectar</button></div> : files.length ? <div className="recent-list">{files.slice(0, 4).map((file) =>
+                  <div className="recent-item" key={file.id}><div className="recent-file-icon"><FileText size={18} /></div><div className="recent-main"><strong>{file.name}</strong><span>{fileSize(file.size)} · {dateLabel(file.lastModifiedDateTime)}</span></div>{file.webUrl && <a className="icon-button" href={file.webUrl} target="_blank" rel="noreferrer" aria-label="Abrir documento"><ArrowUpRight size={16} /></a>}</div>
+                )}</div> : <div className="empty-state">Nenhum documento encontrado para o cliente selecionado.</div>}
+              </section>
+            </div>
+
+            <section className="integration-strip"><div className="integration-symbol"><ShieldCheck size={22} /></div><div><strong>Segurança em primeiro lugar.</strong><span>Registros isolados por usuário, trilha de auditoria e armazenamento conectado ao OneDrive.</span></div><button className="subtle-link" onClick={() => setActiveView("settings")}>Ver segurança <ArrowUpRight size={15} /></button></section>
           </>}
 
           {activeView === "clients" && <section className="panel page-panel">
@@ -337,7 +423,7 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
 
           {activeView === "attendances" && <section className="panel page-panel">
             <div className="list-toolbar"><div><span className="eyebrow">REGISTROS DO ESCRITÓRIO</span><h3>Fichas de atendimento <span className="count-pill">{attendances.length}</span></h3></div><button className="button button-primary" onClick={() => setAttendanceModal(true)}><Plus size={17} /> Nova ficha</button></div>
-            {attendances.length === 0 ? <div className="empty-state">As fichas de atendimento aparecerão aqui após o primeiro registro.</div> : <div className="table-wrap"><table><thead><tr><th>ATENDIMENTO</th><th>CLIENTE</th><th>ÁREA</th><th>PRIORIDADE</th><th>STATUS</th><th>DATA</th><th></th></tr></thead><tbody>{attendances.map((item) =>
+            {attendances.length === 0 ? <div className="empty-state">As fichas de atendimento aparecerão aqui após o primeiro registro.</div> : <div className="table-wrap"><table><thead><tr><th>ATENDIMENTO</th><th>CLIENTE</th><th>ÁREA</th><th>PRIORIDADE</th><th>STATUS</th><th>DATA</th><th></th></tr></thead><tbody>{filteredAttendances.map((item) =>
               <tr key={item.id}><td><div className="table-person"><div className="recent-file-icon"><FileText size={17} /></div><div><strong>{item.title}</strong><small>{item.case_type || "Atendimento jurídico"}</small></div></div></td><td>{clientName(item.client_id)}</td><td>{item.area}</td><td><span className={"priority-text " + item.urgency}>{urgencyLabel(item.urgency)}</span></td><td><span className={"status-badge " + item.status}>{statusLabel(item.status)}</span></td><td>{dateLabel(item.created_at)}</td><td><button className="button button-small button-outline" onClick={() => setViewAttendance(item)}>Abrir ficha</button></td></tr>
             )}</tbody></table></div>}
           </section>}

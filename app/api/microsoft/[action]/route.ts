@@ -4,9 +4,9 @@ import ExcelJS from "exceljs";
 import {
   createMicrosoftClient, MICROSOFT_SCOPES, microsoftRedirectUri,
   createMicrosoftState, verifyMicrosoftState, encryptSecret,
-  createSupabaseAdmin, ensureClientFolder, graphRequest, uploadToOneDrive
+  ensureClientFolder, graphRequest, uploadToOneDrive
 } from "@/lib/microsoft";
-import { getUserOrThrow } from "@/lib/supabase/server";
+import { createClient, getUserOrThrow } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 type Context = { params: Promise<{ action: string }> };
@@ -56,8 +56,8 @@ export async function GET(request: Request, context: Context) {
       });
       if (!profileResponse.ok) throw new Error("Não foi possível confirmar a conta Microsoft.");
       const profile = await profileResponse.json() as { mail?: string; userPrincipalName?: string };
-      const admin = createSupabaseAdmin();
-      const { error } = await admin.from("microsoft_connections").upsert({
+      const supabase = await createClient();
+      const { error } = await supabase.from("microsoft_connections").upsert({
         user_id: user.id,
         email: profile.mail || profile.userPrincipalName || result.account?.username || "Conta Microsoft",
         token_cache_encrypted: encryptSecret(client.getTokenCache().serialize()),
@@ -74,8 +74,8 @@ export async function GET(request: Request, context: Context) {
   if (action === "status") {
     try {
       const user = await getUserOrThrow();
-      const admin = createSupabaseAdmin();
-      const { data, error } = await admin.from("microsoft_connections")
+      const supabase = await createClient();
+      const { data, error } = await supabase.from("microsoft_connections")
         .select("email,connected_at").eq("user_id", user.id).maybeSingle();
       if (error) throw error;
       return NextResponse.json({ connected: Boolean(data), email: data?.email ?? null, connectedAt: data?.connected_at ?? null });
@@ -109,8 +109,8 @@ export async function POST(request: Request, context: Context) {
   if (action === "disconnect") {
     try {
       const user = await getUserOrThrow();
-      const admin = createSupabaseAdmin();
-      const { error } = await admin.from("microsoft_connections").delete().eq("user_id", user.id);
+      const supabase = await createClient();
+      const { error } = await supabase.from("microsoft_connections").delete().eq("user_id", user.id);
       if (error) throw error;
       return NextResponse.json({ success: true });
     } catch (error) {
@@ -133,8 +133,8 @@ export async function POST(request: Request, context: Context) {
       const folder = await ensureClientFolder(user.id, clientId);
       const bytes = Buffer.from(await file.arrayBuffer());
       const item = await uploadToOneDrive(user.id, folder.id, file.name, bytes, file.type || "application/octet-stream");
-      const admin = createSupabaseAdmin();
-      const { error } = await admin.from("documents").insert({
+      const supabase = await createClient();
+      const { error } = await supabase.from("documents").insert({
         owner_id: user.id, client_id: clientId, name: item.name,
         mime_type: file.type || "application/octet-stream", size_bytes: file.size,
         onedrive_item_id: item.id, web_url: item.webUrl ?? null
@@ -156,8 +156,8 @@ export async function POST(request: Request, context: Context) {
         return NextResponse.json({ error: "Tipo de arquivo ou cliente inválido." }, { status: 400 });
       }
 
-      const admin = createSupabaseAdmin();
-      const { data: client, error: clientError } = await admin.from("clients")
+      const supabase = await createClient();
+      const { data: client, error: clientError } = await supabase.from("clients")
         .select("id,full_name").eq("id", clientId).eq("owner_id", user.id).single();
       if (clientError || !client) throw new Error("Cliente não encontrado.");
 
@@ -205,7 +205,7 @@ export async function POST(request: Request, context: Context) {
       }
 
       const item = await uploadToOneDrive(user.id, folder.id, fileName, bytes, contentType);
-      const { error } = await admin.from("documents").insert({
+      const { error } = await supabase.from("documents").insert({
         owner_id: user.id, client_id: clientId, name: item.name, mime_type: contentType,
         size_bytes: bytes.length, onedrive_item_id: item.id, web_url: item.webUrl ?? null
       });

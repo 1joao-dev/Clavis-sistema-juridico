@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "CLAVIS | Legal Tech",
-  description: "Gestão jurídica, fichas de atendimento e documentos em um só lugar.",
+  description: "Gestão jurídica completa, segura e inteligente. Processos, clientes, atendimentos e documentos em um só lugar.",
   applicationName: "CLAVIS Legal Tech",
   icons: { icon: "/clavis-mark.svg" }
 };

@@ -1,8 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#090a0c"/>
-  <rect x="2" y="2" width="60" height="60" rx="14" fill="none" stroke="#d7ad62" stroke-width="2"/>
-  <path d="M39 16a18 18 0 1 0 0 32" fill="none" stroke="#f7f4ed" stroke-width="6" stroke-linecap="round"/>
-  <path d="M25 25h18M28 25v17M35 25v17M42 25v17" stroke="#d7ad62" stroke-width="3" stroke-linecap="round"/>
-  <path d="M43 34h11v13l-5.5 4L43 47z" fill="#111317" stroke="#d7ad62" stroke-width="2"/>
-  <rect x="46.5" y="39" width="4" height="5" rx="1" fill="#f7f4ed"/>
+  <defs>
+    <linearGradient id="g" x1="12%" y1="0%" x2="88%" y2="100%">
+      <stop offset="0%" stop-color="#fff0c5"/>
+      <stop offset="38%" stop-color="#e9b94f"/>
+      <stop offset="100%" stop-color="#b87912"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="#080b0f"/>
+  <path fill="url(#g)" d="M49.6 8.8 42.2 17c-3.4-2.6-7.3-3.9-11.8-3.9-10.4 0-18.7 8.3-18.7 18.7s8.3 18.7 18.7 18.7c5.2 0 9.7-2 13.1-5.8l7.5 7.6c-5.4 5.8-12.5 8.8-20.7 8.8C14.1 61.1 2.5 49.4 2.5 31.8S14.1 2.5 30.3 2.5c7.4 0 14.1 2.2 19.3 6.3Z"/>
+  <path fill="url(#g)" d="M31.5 22.2h27v7.2h-27zM34.1 28.1h6.3v25.2h-6.3zM44.3 28.1h6.3v25.2h-6.3zM54.5 28.1h4v25.2h-4z"/>
 </svg>
