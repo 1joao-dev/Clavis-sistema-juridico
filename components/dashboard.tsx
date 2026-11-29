@@ -5,15 +5,45 @@ import { createBrowserClient } from "@supabase/ssr";
 import {
   AlertCircle, AlertTriangle, ArrowUpRight, Bell, CalendarDays, ChevronDown,
   Cloud, File, FilePlus2, FileSpreadsheet, FileText, Folder, House, LogOut,
-  Plus, Scale, Search, Settings, ShieldCheck, Upload, Users, X
+  Eye, Pencil, Plus, Scale, Search, Settings, ShieldCheck, Trash2, Upload, Users, X
 } from "lucide-react";
 import BrandMark from "@/components/brand";
 
 type View = "overview" | "clients" | "attendances" | "documents" | "office" | "settings";
-type Client = {
-  id: string; full_name: string; cpf?: string | null; email?: string | null;
-  phone?: string | null; occupation?: string | null; created_at?: string;
+type ClientAddress = {
+  street?: string; number?: string; complement?: string; neighborhood?: string;
+  city?: string; state?: string; zip_code?: string;
 };
+type Client = {
+  id: string; full_name: string; cpf?: string | null; rg?: string | null;
+  email?: string | null; phone?: string | null; birth_date?: string | null;
+  occupation?: string | null; address?: ClientAddress | null; notes?: string | null;
+  onedrive_folder_id?: string | null; created_at?: string; updated_at?: string;
+};
+type ClientForm = {
+  full_name: string; cpf: string; rg: string; email: string; phone: string;
+  birth_date: string; occupation: string; street: string; number: string;
+  complement: string; neighborhood: string; city: string; state: string;
+  zip_code: string; notes: string;
+};
+function emptyClientForm(): ClientForm {
+  return {
+    full_name: "", cpf: "", rg: "", email: "", phone: "", birth_date: "",
+    occupation: "", street: "", number: "", complement: "", neighborhood: "",
+    city: "", state: "", zip_code: "", notes: ""
+  };
+}
+function clientAddressLabel(address?: ClientAddress | null) {
+  if (!address) return "Endereço não informado.";
+  const lines = [
+    [address.street, address.number].filter(Boolean).join(", "),
+    address.complement,
+    address.neighborhood,
+    [address.city, address.state].filter(Boolean).join(" / "),
+    address.zip_code ? "CEP " + address.zip_code : ""
+  ].filter(Boolean);
+  return lines.join(" · ") || "Endereço não informado.";
+}
 type Attendance = {
   id: string; client_id: string; title: string; area: string; case_type?: string | null;
   urgency: string; status: string; meeting_date?: string | null; created_at?: string;
@@ -78,6 +108,8 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [clientModal, setClientModal] = useState(false);
+  const [editingClient, setEditingClient] = useState<Client | null>(null);
+  const [viewClient, setViewClient] = useState<Client | null>(null);
   const [attendanceModal, setAttendanceModal] = useState(false);
   const [viewAttendance, setViewAttendance] = useState<Attendance | null>(null);
   const [notice, setNotice] = useState("");
@@ -88,9 +120,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   const [uploading, setUploading] = useState(false);
   const [officeBusy, setOfficeBusy] = useState(false);
   const [officeTitle, setOfficeTitle] = useState("");
-  const [clientForm, setClientForm] = useState({
-    full_name: "", cpf: "", email: "", phone: "", birth_date: "", occupation: "", notes: ""
-  });
+  const [clientForm, setClientForm] = useState<ClientForm>(emptyClientForm);
   const [attendanceForm, setAttendanceForm] = useState({
     client_id: "", title: "", area: "Cível", case_type: "", urgency: "normal",
     status: "novo", meeting_date: "", client_statement: "", case_summary: "",
@@ -106,13 +136,20 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     }
     if (!supabase) { setLoading(false); return; }
     setLoading(true);
-    const [clientResult, attendanceResult] = await Promise.all([
-      supabase.from("clients").select("*").order("created_at", { ascending: false }),
-      supabase.from("attendances").select("*").order("created_at", { ascending: false })
-    ]);
-    if (clientResult.data) setClients(clientResult.data as Client[]);
-    if (attendanceResult.data) setAttendances(attendanceResult.data as Attendance[]);
-    setLoading(false);
+    try {
+      const [clientResult, attendanceResult] = await Promise.all([
+        supabase.from("clients").select("*").order("created_at", { ascending: false }),
+        supabase.from("attendances").select("*").order("created_at", { ascending: false })
+      ]);
+      if (clientResult.error) throw clientResult.error;
+      if (attendanceResult.error) throw attendanceResult.error;
+      setClients((clientResult.data ?? []) as Client[]);
+      setAttendances((attendanceResult.data ?? []) as Attendance[]);
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Não foi possível carregar os registros.");
+    } finally {
+      setLoading(false);
+    }
   }, [demoMode, supabase]);
 
   useEffect(() => { void loadData(); }, [loadData]);
@@ -150,27 +187,148 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     if (activeView === "documents" || activeView === "office" || activeView === "overview") void loadFiles();
   }, [activeView, loadFiles]);
 
-  async function createClient(event: FormEvent<HTMLFormElement>) {
+  function openNewClient() {
+    setEditingClient(null);
+    setClientForm(emptyClientForm());
+    setClientModal(true);
+  }
+
+  function openEditClient(client: Client) {
+    const address = client.address ?? {};
+    setEditingClient(client);
+    setViewClient(null);
+    setClientForm({
+      full_name: client.full_name ?? "",
+      cpf: client.cpf ?? "",
+      rg: client.rg ?? "",
+      email: client.email ?? "",
+      phone: client.phone ?? "",
+      birth_date: client.birth_date?.slice(0, 10) ?? "",
+      occupation: client.occupation ?? "",
+      street: address.street ?? "",
+      number: address.number ?? "",
+      complement: address.complement ?? "",
+      neighborhood: address.neighborhood ?? "",
+      city: address.city ?? "",
+      state: address.state ?? "",
+      zip_code: address.zip_code ?? "",
+      notes: client.notes ?? ""
+    });
+    setClientModal(true);
+  }
+
+  async function saveClient(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (demoMode || !supabase) { setNotice("Modo demonstração: conecte o Supabase para salvar clientes reais."); return; }
+    if (demoMode || !supabase) {
+      setNotice("Modo demonstração: conecte o Supabase para salvar clientes reais.");
+      return;
+    }
     setSaving(true);
     try {
-      const { data: { user } } = await supabase.auth.getUser();
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
       if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
-      const { error } = await supabase.from("clients").insert({
-        owner_id: user.id, full_name: clientForm.full_name.trim(),
-        cpf: clientForm.cpf || null, email: clientForm.email || null,
-        phone: clientForm.phone || null, birth_date: clientForm.birth_date || null,
-        occupation: clientForm.occupation || null, notes: clientForm.notes || null
-      });
-      if (error) throw error;
-      setClientForm({ full_name: "", cpf: "", email: "", phone: "", birth_date: "", occupation: "", notes: "" });
+
+      const payload = {
+        full_name: clientForm.full_name.trim(),
+        cpf: clientForm.cpf.trim() || null,
+        rg: clientForm.rg.trim() || null,
+        email: clientForm.email.trim() || null,
+        phone: clientForm.phone.trim() || null,
+        birth_date: clientForm.birth_date || null,
+        occupation: clientForm.occupation.trim() || null,
+        address: {
+          street: clientForm.street.trim(),
+          number: clientForm.number.trim(),
+          complement: clientForm.complement.trim(),
+          neighborhood: clientForm.neighborhood.trim(),
+          city: clientForm.city.trim(),
+          state: clientForm.state.trim().toUpperCase(),
+          zip_code: clientForm.zip_code.trim()
+        },
+        notes: clientForm.notes.trim() || null
+      };
+
+      if (editingClient) {
+        const { data, error } = await supabase.from("clients")
+          .update(payload)
+          .eq("id", editingClient.id)
+          .eq("owner_id", user.id)
+          .select("id")
+          .maybeSingle();
+        if (error) throw error;
+        if (!data) throw new Error("Cliente não encontrado ou sem permissão para editar.");
+      } else {
+        const { data, error } = await supabase.from("clients")
+          .insert({ ...payload, owner_id: user.id })
+          .select("id")
+          .single();
+        if (error) throw error;
+        if (!data) throw new Error("O banco não confirmou o cadastro do cliente.");
+      }
+
+      setClientForm(emptyClientForm());
       setClientModal(false);
-      setNotice("Cliente cadastrado com sucesso.");
+      setNotice(editingClient ? "Cadastro do cliente atualizado com sucesso." : "Cliente cadastrado com sucesso.");
+      setEditingClient(null);
       await loadData();
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Não foi possível salvar o cliente.");
-    } finally { setSaving(false); }
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function deleteClient(client: Client) {
+    if (demoMode || !supabase) {
+      setNotice("A exclusão fica disponível somente com o banco de dados conectado.");
+      return;
+    }
+    if (client.onedrive_folder_id) {
+      setNotice("Este cliente possui uma pasta vinculada ao OneDrive. Preserve os arquivos e organize a pasta antes de excluir o cadastro.");
+      return;
+    }
+    if (!window.confirm("Deseja excluir o cadastro de " + client.full_name + "? Esta ação não poderá ser desfeita.")) return;
+
+    setSaving(true);
+    try {
+      const [attendanceCountResult, documentCountResult] = await Promise.all([
+        supabase.from("attendances").select("id", { count: "exact", head: true }).eq("client_id", client.id),
+        supabase.from("documents").select("id", { count: "exact", head: true }).eq("client_id", client.id)
+      ]);
+      if (attendanceCountResult.error) throw attendanceCountResult.error;
+      if (documentCountResult.error) throw documentCountResult.error;
+
+      const attendanceCount = attendanceCountResult.count ?? 0;
+      const documentCount = documentCountResult.count ?? 0;
+      if (attendanceCount > 0 || documentCount > 0) {
+        setNotice(
+          "Este cliente possui " + attendanceCount + " ficha(s) e " + documentCount +
+          " documento(s) vinculado(s). A exclusão foi bloqueada para preservar o histórico."
+        );
+        return;
+      }
+
+      const { data, error } = await supabase.from("clients")
+        .delete()
+        .eq("id", client.id)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error("Cliente não encontrado ou sem permissão para excluir.");
+
+      if (selectedClient === client.id) {
+        setSelectedClient("");
+        setFiles([]);
+      }
+      setViewClient(null);
+      setNotice("Cliente excluído com sucesso.");
+      await loadData();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Não foi possível excluir o cliente.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function createAttendance(event: FormEvent<HTMLFormElement>) {
@@ -265,7 +423,8 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
 
   const activeTitle = titles[activeView];
   const filteredClients = clients.filter((client) =>
-    [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase())
+    [client.full_name, client.email, client.cpf, client.rg, client.phone, client.occupation]
+      .filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase())
   );
   const inProgress = attendances.filter((item) => item.status === "em_andamento").length;
   const urgent = attendances.filter((item) => item.urgency === "urgente" || item.urgency === "alta").length;
@@ -410,10 +569,38 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
           </>}
 
           {activeView === "clients" && <section className="panel page-panel">
-            <div className="list-toolbar"><div><span className="eyebrow">CADASTRO</span><h3>Base de clientes <span className="count-pill">{clients.length}</span></h3></div><div className="toolbar-actions"><div className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar cliente..." /></div><button className="button button-primary" onClick={() => setClientModal(true)}><Plus size={17} /> Novo cliente</button></div></div>
-            {loading ? <div className="empty-state">Carregando clientes...</div> : filteredClients.length === 0 ? <div className="empty-state">Nenhum cliente encontrado. Cadastre o primeiro cliente do escritório.</div> : <div className="table-wrap"><table><thead><tr><th>CLIENTE</th><th>CONTATO</th><th>DOCUMENTO</th><th>CADASTRO</th><th></th></tr></thead><tbody>{filteredClients.map((client) =>
-              <tr key={client.id}><td><div className="table-person"><div className="person-avatar">{client.full_name.slice(0, 1).toUpperCase()}</div><div><strong>{client.full_name}</strong><small>{client.occupation || "Cliente"}</small></div></div></td><td><strong>{client.phone || "—"}</strong><small>{client.email || "Sem e-mail"}</small></td><td>{client.cpf || "—"}</td><td>{dateLabel(client.created_at)}</td><td><button className="icon-button" onClick={() => { setSelectedClient(client.id); setActiveView("documents"); }} aria-label="Abrir documentos"><ArrowUpRight size={17} /></button></td></tr>
-            )}</tbody></table></div>}
+            <div className="list-toolbar">
+              <div>
+                <span className="eyebrow">CADASTRO E RELACIONAMENTO</span>
+                <h3>Base de clientes <span className="count-pill">{clients.length}</span></h3>
+                <p>Consulte, organize e mantenha os dados dos clientes do escritório.</p>
+              </div>
+              <div className="toolbar-actions">
+                <div className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar por nome, CPF, e-mail..." /></div>
+                <button className="button button-primary" onClick={openNewClient}><Plus size={17} /> Novo cliente</button>
+              </div>
+            </div>
+            {loading ? <div className="empty-state">Carregando clientes...</div> :
+              filteredClients.length === 0 ? <div className="empty-state">
+                {search ? "Nenhum cliente corresponde à sua pesquisa." : "Nenhum cliente cadastrado. Comece adicionando o primeiro."}
+                {!search && <button className="button button-primary" onClick={openNewClient}><Plus size={16} /> Cadastrar primeiro cliente</button>}
+              </div> :
+              <div className="table-wrap"><table className="clients-table">
+                <thead><tr><th>CLIENTE</th><th>CONTATO</th><th>DOCUMENTO</th><th>CADASTRO</th><th className="actions-heading">AÇÕES</th></tr></thead>
+                <tbody>{filteredClients.map((client) =>
+                  <tr key={client.id}>
+                    <td><div className="table-person"><div className="person-avatar">{client.full_name.slice(0, 1).toUpperCase()}</div><div><strong>{client.full_name}</strong><small>{client.occupation || "Cliente"}</small></div></div></td>
+                    <td><strong>{client.phone || "—"}</strong><small>{client.email || "Sem e-mail"}</small></td>
+                    <td>{client.cpf || "—"}{client.rg && <small>RG: {client.rg}</small>}</td>
+                    <td>{dateLabel(client.created_at)}</td>
+                    <td><div className="table-actions">
+                      <button className="icon-button" title="Visualizar cadastro" aria-label={"Visualizar " + client.full_name} onClick={() => setViewClient(client)}><Eye size={16} /></button>
+                      <button className="icon-button" title="Editar cadastro" aria-label={"Editar " + client.full_name} onClick={() => openEditClient(client)}><Pencil size={16} /></button>
+                      <button className="icon-button danger-action" title="Excluir cadastro" aria-label={"Excluir " + client.full_name} disabled={saving} onClick={() => void deleteClient(client)}><Trash2 size={16} /></button>
+                    </div></td>
+                  </tr>
+                )}</tbody>
+              </table></div>}
           </section>}
 
           {activeView === "attendances" && <section className="panel page-panel">
@@ -461,17 +648,60 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
         </div>
       </section>
 
-      {clientModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setClientModal(false); }}>
-        <section className="modal-card"><div className="modal-heading"><div><span className="eyebrow">NOVO REGISTRO</span><h3>Cadastrar cliente</h3></div><button className="icon-button" onClick={() => setClientModal(false)} aria-label="Fechar"><X size={18} /></button></div>
-          <form onSubmit={createClient}><div className="form-grid">
-            <label className="field-full">Nome completo *<input required value={clientForm.full_name} onChange={(event) => setClientForm({ ...clientForm, full_name: event.target.value })} placeholder="Nome do cliente" /></label>
-            <label>CPF<input value={clientForm.cpf} onChange={(event) => setClientForm({ ...clientForm, cpf: event.target.value })} placeholder="000.000.000-00" /></label>
-            <label>Data de nascimento<input type="date" value={clientForm.birth_date} onChange={(event) => setClientForm({ ...clientForm, birth_date: event.target.value })} /></label>
-            <label>E-mail<input type="email" value={clientForm.email} onChange={(event) => setClientForm({ ...clientForm, email: event.target.value })} placeholder="cliente@email.com" /></label>
-            <label>Telefone / WhatsApp<input value={clientForm.phone} onChange={(event) => setClientForm({ ...clientForm, phone: event.target.value })} placeholder="(00) 00000-0000" /></label>
-            <label className="field-full">Profissão<input value={clientForm.occupation} onChange={(event) => setClientForm({ ...clientForm, occupation: event.target.value })} placeholder="Profissão do cliente" /></label>
-            <label className="field-full">Observações<textarea rows={3} value={clientForm.notes} onChange={(event) => setClientForm({ ...clientForm, notes: event.target.value })} placeholder="Informações adicionais..." /></label>
-          </div><div className="modal-actions"><button type="button" className="button button-ghost" onClick={() => setClientModal(false)}>Cancelar</button><button className="button button-primary" disabled={saving}>{saving ? "Salvando..." : "Salvar cliente"}</button></div></form>
+      {clientModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setClientModal(false); setEditingClient(null); } }}>
+        <section className="modal-card modal-large">
+          <div className="modal-heading">
+            <div><span className="eyebrow">{editingClient ? "ATUALIZAÇÃO CADASTRAL" : "NOVO REGISTRO"}</span><h3>{editingClient ? "Editar cliente" : "Cadastrar cliente"}</h3><p>Preencha os dados para manter o cadastro organizado.</p></div>
+            <button className="icon-button" onClick={() => { setClientModal(false); setEditingClient(null); }} aria-label="Fechar"><X size={18} /></button>
+          </div>
+          <form onSubmit={saveClient}>
+            <div className="form-grid">
+              <label className="field-full">Nome completo *<input required value={clientForm.full_name} onChange={(event) => setClientForm({ ...clientForm, full_name: event.target.value })} placeholder="Nome completo do cliente" autoFocus /></label>
+              <label>CPF<input value={clientForm.cpf} onChange={(event) => setClientForm({ ...clientForm, cpf: event.target.value })} placeholder="000.000.000-00" /></label>
+              <label>RG<input value={clientForm.rg} onChange={(event) => setClientForm({ ...clientForm, rg: event.target.value })} placeholder="Número do RG" /></label>
+              <label>Data de nascimento<input type="date" value={clientForm.birth_date} onChange={(event) => setClientForm({ ...clientForm, birth_date: event.target.value })} /></label>
+              <label>Profissão<input value={clientForm.occupation} onChange={(event) => setClientForm({ ...clientForm, occupation: event.target.value })} placeholder="Profissão do cliente" /></label>
+              <label>E-mail<input type="email" value={clientForm.email} onChange={(event) => setClientForm({ ...clientForm, email: event.target.value })} placeholder="cliente@email.com" /></label>
+              <label>Telefone / WhatsApp<input type="tel" value={clientForm.phone} onChange={(event) => setClientForm({ ...clientForm, phone: event.target.value })} placeholder="(00) 00000-0000" /></label>
+
+              <div className="form-section-label">ENDEREÇO</div>
+              <label>Logradouro<input value={clientForm.street} onChange={(event) => setClientForm({ ...clientForm, street: event.target.value })} placeholder="Rua, avenida..." /></label>
+              <label>Número<input value={clientForm.number} onChange={(event) => setClientForm({ ...clientForm, number: event.target.value })} placeholder="Número" /></label>
+              <label>Complemento<input value={clientForm.complement} onChange={(event) => setClientForm({ ...clientForm, complement: event.target.value })} placeholder="Apartamento, bloco..." /></label>
+              <label>Bairro<input value={clientForm.neighborhood} onChange={(event) => setClientForm({ ...clientForm, neighborhood: event.target.value })} placeholder="Bairro" /></label>
+              <label>Cidade<input value={clientForm.city} onChange={(event) => setClientForm({ ...clientForm, city: event.target.value })} placeholder="Cidade" /></label>
+              <label>UF<input maxLength={2} value={clientForm.state} onChange={(event) => setClientForm({ ...clientForm, state: event.target.value.toUpperCase() })} placeholder="PI" /></label>
+              <label>CEP<input value={clientForm.zip_code} onChange={(event) => setClientForm({ ...clientForm, zip_code: event.target.value })} placeholder="00000-000" /></label>
+              <label className="field-full">Observações internas<textarea rows={3} value={clientForm.notes} onChange={(event) => setClientForm({ ...clientForm, notes: event.target.value })} placeholder="Informações relevantes para o escritório..." /></label>
+            </div>
+            <div className="modal-actions">
+              <button type="button" className="button button-ghost" onClick={() => { setClientModal(false); setEditingClient(null); }}>Cancelar</button>
+              <button className="button button-primary" disabled={saving}>{saving ? "Salvando..." : editingClient ? "Salvar alterações" : "Salvar cliente"}</button>
+            </div>
+          </form>
+        </section>
+      </div>}
+
+      {viewClient && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewClient(null); }}>
+        <section className="modal-card modal-large">
+          <div className="modal-heading">
+            <div><span className="eyebrow">CADASTRO DO CLIENTE</span><h3>{viewClient.full_name}</h3><p>Cliente desde {dateLabel(viewClient.created_at)}</p></div>
+            <button className="icon-button" onClick={() => setViewClient(null)} aria-label="Fechar"><X size={18} /></button>
+          </div>
+          <div className="detail-grid">
+            <div className="detail-block"><span>CPF</span><strong>{viewClient.cpf || "—"}</strong></div>
+            <div className="detail-block"><span>RG</span><strong>{viewClient.rg || "—"}</strong></div>
+            <div className="detail-block"><span>Data de nascimento</span><strong>{dateLabel(viewClient.birth_date)}</strong></div>
+            <div className="detail-block"><span>Profissão</span><strong>{viewClient.occupation || "—"}</strong></div>
+            <div className="detail-block"><span>Telefone / WhatsApp</span><strong>{viewClient.phone || "—"}</strong></div>
+            <div className="detail-block"><span>E-mail</span><strong>{viewClient.email || "—"}</strong></div>
+            <div className="detail-block detail-wide"><span>Endereço</span><p>{clientAddressLabel(viewClient.address)}</p></div>
+            <div className="detail-block detail-wide"><span>Observações internas</span><p>{viewClient.notes || "Nenhuma observação registrada."}</p></div>
+          </div>
+          <div className="modal-actions">
+            <button className="button button-ghost" onClick={() => setViewClient(null)}>Fechar</button>
+            <button className="button button-primary" onClick={() => openEditClient(viewClient)}><Pencil size={15} /> Editar cadastro</button>
+          </div>
         </section>
       </div>}
 
