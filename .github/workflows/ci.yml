@@ -4,7 +4,7 @@ on:
   push:
     branches:
       - main
-      - feat/clavis-legal-workspace
+      - chore/patch-nextjs-security-nov-2026
   pull_request:
     branches:
       - main
@@ -18,7 +18,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
       - name: Install dependencies
         run: npm install
       - name: Build application
