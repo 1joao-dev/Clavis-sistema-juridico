@@ -515,3 +515,77 @@ body{font-family:'Inter',sans-serif;background:#080b0f}
 @media(max-width:760px){.table-actions{min-width:100px}.table-actions .icon-button{width:29px;height:29px}.form-section-label{margin-top:2px}}
 
 
+
+
+/* CLAVIS — acompanhamento processual TJPI/PJe */
+.processes-page{display:flex;flex-direction:column;gap:16px}
+.processes-summary-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.processes-summary-grid .metric-card{min-height:112px}
+.processes-summary-grid .metric-card>strong{margin-left:29px}
+.pje-guide-panel{padding:20px 22px;border:1px solid rgba(212,160,25,.2);background:linear-gradient(135deg,rgba(212,160,25,.065),rgba(19,22,27,.96) 42%)}
+.pje-guide-heading{display:flex;align-items:flex-start;gap:13px}
+.pje-guide-icon{width:42px;height:42px;flex:0 0 42px;display:grid;place-items:center;border:1px solid rgba(212,160,25,.25);border-radius:11px;background:rgba(212,160,25,.09);color:#edc66d}
+.pje-guide-heading h3{margin:4px 0 5px;font-size:17px;font-weight:600}
+.pje-guide-heading p{max-width:760px;margin:0;color:#a5abb4;font-size:12px;line-height:1.65}
+.pje-guide-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:19px 0}
+.pje-guide-steps>div{display:flex;align-items:flex-start;gap:10px;padding:12px;border:1px solid rgba(255,255,255,.07);border-radius:9px;background:rgba(0,0,0,.13)}
+.pje-guide-steps>div>strong{color:#e4bc63;font-size:11px;letter-spacing:.08em}
+.pje-guide-steps>div>span{color:#c0c5cc;font-size:11px;line-height:1.55}
+.pje-guide-footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.pje-guide-footer>span{display:flex;align-items:center;gap:7px;color:#9fa7b1;font-size:10.5px}
+.pje-guide-footer>span svg{color:#82c69c}
+.pje-integration-notice,.pje-modal-note{display:flex;align-items:flex-start;gap:9px;padding:12px 13px;margin-top:15px;border:1px solid rgba(212,160,25,.16);border-radius:8px;background:rgba(212,160,25,.045);color:#b6bdc6;font-size:10.5px;line-height:1.65}
+.pje-integration-notice>svg,.pje-modal-note>svg{flex:0 0 16px;margin-top:1px;color:#e4bc63}
+.pje-integration-notice strong{color:#ead39c}
+.process-list-panel{padding-bottom:18px}
+.process-list{display:flex;flex-direction:column;gap:12px}
+.process-card{padding:17px 18px;border:1px solid rgba(255,255,255,.075);border-radius:11px;background:linear-gradient(145deg,#171a1f,#111419);box-shadow:0 8px 20px rgba(0,0,0,.13)}
+.process-card-header{display:flex;justify-content:space-between;align-items:flex-start;gap:14px}
+.process-card-header h4{margin:4px 0 7px;color:#f0f1f3;font-size:14px;font-weight:600}
+.process-card-header small{display:block;margin-top:6px;color:#929ba6;font-size:10px}
+.process-number{color:#e9c36d;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;letter-spacing:.015em}
+.process-push-status{display:inline-flex;align-items:center;max-width:190px;padding:6px 9px;border-radius:20px;font-size:9px;line-height:1.4;text-align:center}
+.process-push-status.configured{border:1px solid rgba(107,190,139,.22);background:rgba(107,190,139,.08);color:#a3d4b4}
+.process-push-status.pending{border:1px solid rgba(224,178,83,.2);background:rgba(224,178,83,.07);color:#e4c77e}
+.process-notes{margin:12px 0 0;color:#a9b0ba;font-size:11px;line-height:1.6;white-space:pre-wrap}
+.process-card-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin:14px 0}
+.process-card-actions .button{min-height:31px;font-size:10px}
+.process-card-actions .icon-button{margin-left:auto}
+.process-movements{padding-top:12px;border-top:1px solid rgba(255,255,255,.07)}
+.process-movements-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.process-movements-heading strong{color:#d8dce2;font-size:10.5px}
+.process-movements-heading span{color:#89929e;font-size:9.5px}
+.process-movement-row{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid rgba(255,255,255,.045)}
+.process-movement-row.unread{background:linear-gradient(90deg,rgba(212,160,25,.055),transparent);margin:0 -7px;padding:10px 7px}
+.process-movement-dot{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;border-radius:8px;background:rgba(212,160,25,.08);color:#e2bb63}
+.process-movement-content{min-width:0;flex:1}
+.process-movement-content strong{display:block;color:#e6e8eb;font-size:11px;font-weight:600}
+.process-movement-content p{margin:4px 0;color:#aab1ba;font-size:10px;line-height:1.55;white-space:pre-wrap}
+.process-movement-content small{display:block;margin-top:4px;color:#838d99;font-size:9px}
+.process-movement-row .text-button{flex:0 0 auto;font-size:9px}
+@media(max-width:900px){
+  .processes-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .pje-guide-steps{grid-template-columns:1fr}
+}
+@media(max-width:760px){
+  .processes-page{gap:11px}
+  .processes-summary-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .processes-summary-grid .metric-card{min-height:100px;padding:11px 10px}
+  .processes-summary-grid .metric-card>strong{font-size:24px;margin:7px 0 0 21px}
+  .pje-guide-panel{padding:14px}
+  .pje-guide-heading h3{font-size:14px}
+  .pje-guide-heading p{font-size:10px}
+  .pje-guide-steps{gap:7px;margin:13px 0}
+  .pje-guide-steps>div{padding:9px}
+  .pje-guide-steps>div>span{font-size:10px}
+  .pje-guide-footer{align-items:flex-start;flex-direction:column;gap:9px}
+  .pje-integration-notice{font-size:9.5px}
+  .process-card{padding:13px}
+  .process-card-header{flex-direction:column;gap:9px}
+  .process-card-header h4{font-size:13px}
+  .process-number{font-size:10px;overflow-wrap:anywhere}
+  .process-card-actions{gap:6px}
+  .process-card-actions .icon-button{margin-left:0}
+  .process-movement-row{gap:7px}
+  .process-movement-row .text-button{font-size:8px}
+}
