@@ -921,10 +921,10 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
                   <select className="select-control agenda-filter" value={agendaFilter} onChange={(event) => setAgendaFilter(event.target.value as typeof agendaFilter)} aria-label="Filtrar agenda">
                     <option value="all">Todos</option><option value="pending">Pendentes</option><option value="today">Hoje</option><option value="overdue">Vencidos</option><option value="completed">Concluídos</option>
                   </select>
-                  <button className="button button-primary" onClick={openAgendaModal}><Plus size={17} /> Novo compromisso</button>
+                  <button className="button button-primary" onClick={() => openAgendaModal()}><Plus size={17} /> Novo compromisso</button>
                 </div>
               </div>
-              {loading ? <div className="empty-state">Carregando agenda...</div> : filteredAgendaItems.length === 0 ? <div className="empty-state">{search ? "Nenhum registro corresponde à busca." : "Sua agenda está vazia. Cadastre um prazo, audiência, reunião ou tarefa."}<button className="button button-primary" onClick={openAgendaModal}><Plus size={16} /> Adicionar à agenda</button></div> : <div className="agenda-list">
+              {loading ? <div className="empty-state">Carregando agenda...</div> : filteredAgendaItems.length === 0 ? <div className="empty-state">{search ? "Nenhum registro corresponde à busca." : "Sua agenda está vazia. Cadastre um prazo, audiência, reunião ou tarefa."}<button className="button button-primary" onClick={() => openAgendaModal()}><Plus size={16} /> Adicionar à agenda</button></div> : <div className="agenda-list">
                 {filteredAgendaItems.map((item) => {
                   const overdue = item.status === "pending" && new Date(item.scheduled_at) < now;
                   const processNumber = trackedProcesses.find((process) => process.id === item.process_id)?.case_number;
