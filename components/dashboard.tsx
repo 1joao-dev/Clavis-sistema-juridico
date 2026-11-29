@@ -932,7 +932,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
                     <div className="agenda-item-main">
                       <div className={"agenda-item-icon " + item.category}>{item.category === "deadline" ? <Clock3 size={19} /> : item.category === "hearing" ? <Scale size={19} /> : item.category === "meeting" ? <Users size={19} /> : item.category === "task" ? <CheckCircle2 size={19} /> : <CalendarDays size={19} />}</div>
                       <div className="agenda-item-content">
-                        <div className="agenda-item-tags"><span className={"agenda-category-tag " + item.category}>{agendaCategoryLabel(item.category)}</span><span className={"agenda-priority-tag " + item.priority}>{agendaPriorityLabel(item.priority)}</span>{overdue && <span className="agenda-overdue-tag">Vencido</span>}{item.status === "completed" && <span className="agenda-completed-tag">Concluído</span>}{item.status === "cancelled" && <span className="agenda-cancelled-tag">Cancelado</span>}</div>
+                        <div className="agenda-item-tags"><span className={"agenda-category-tag " + item.category}>{agendaCategoryLabel(item.category)}</span><span className={"agenda-priority-tag " + item.priority}>{agendaPriorityLabel(item.priority)}</span>{item.status === "pending" && !overdue && <span className="agenda-pending-tag">{agendaStatusLabel(item.status)}</span>}{overdue && <span className="agenda-overdue-tag">Vencido</span>}{item.status === "completed" && <span className="agenda-completed-tag">Concluído</span>}{item.status === "cancelled" && <span className="agenda-cancelled-tag">Cancelado</span>}</div>
                         <h4>{item.title}</h4>
                         <div className="agenda-item-meta"><span><CalendarClock size={13} /> {dateTimeLabel(item.scheduled_at)}</span>{item.client_id && <span><Users size={13} /> {clientName(item.client_id)}</span>}{processNumber && <span><Scale size={13} /> {processNumber}</span>}</div>
                         {item.description && <p>{item.description}</p>}
@@ -1090,7 +1090,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
         </div>
       </section>
 
-      {agendaModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setAgendaModal(false); }}>
+      {agendaModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setAgendaModal(false); setEditingAgendaItem(null); } }}>
         <section className="modal-card modal-large">
           <div className="modal-heading"><div><span className="eyebrow">AGENDA DO ESCRITÓRIO</span><h3>{editingAgendaItem ? "Editar compromisso" : "Novo compromisso"}</h3><p>Cadastre prazos, audiências, reuniões e tarefas.</p></div><button className="icon-button" onClick={() => { setAgendaModal(false); setEditingAgendaItem(null); }} aria-label="Fechar"><X size={18} /></button></div>
           <form onSubmit={saveAgendaItem}><div className="form-grid">
