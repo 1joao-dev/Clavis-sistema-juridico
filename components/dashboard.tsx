@@ -3,9 +3,9 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import {
-  AlertCircle, AlertTriangle, ArrowUpRight, Bell, CalendarDays, ChevronDown, Copy,
+  AlertCircle, AlertTriangle, ArrowUpRight, Bell, CalendarDays, ChevronDown,
   Cloud, File, FilePlus2, FileSpreadsheet, FileText, Folder, House, LogOut,
-  Eye, Pencil, Plus, Scale, Search, Settings, ShieldCheck, Trash2, Upload, UserPlus, Users, X
+  Eye, Pencil, Plus, Scale, Search, Settings, ShieldCheck, Trash2, Upload, Users, X
 } from "lucide-react";
 import BrandMark from "@/components/brand";
 
@@ -94,7 +94,7 @@ function fileSize(value?: number) {
   return value < 1024 * 1024 ? Math.round(value / 1024) + " KB" : (value / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-export default function Dashboard({ demoMode = false, userEmail = "", userRole = "member", displayName: suppliedDisplayName = "" }: { demoMode?: boolean; userEmail?: string; userRole?: string; displayName?: string }) {
+export default function Dashboard({ demoMode = false, userEmail = "", userRole = "lawyer", displayName: suppliedDisplayName = "" }: { demoMode?: boolean; userEmail?: string; userRole?: string; displayName?: string }) {
   const supabase = useMemo(() => {
     if (demoMode || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return null;
     return createBrowserClient(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY);
@@ -120,9 +120,6 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   const [uploading, setUploading] = useState(false);
   const [officeBusy, setOfficeBusy] = useState(false);
   const [officeTitle, setOfficeTitle] = useState("");
-  const [inviteEmail, setInviteEmail] = useState("");
-  const [inviteUrl, setInviteUrl] = useState("");
-  const [inviteBusy, setInviteBusy] = useState(false);
   const [clientForm, setClientForm] = useState<ClientForm>(emptyClientForm);
   const [attendanceForm, setAttendanceForm] = useState({
     client_id: "", title: "", area: "Cível", case_type: "", urgency: "normal",
@@ -440,42 +437,6 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     }
   }
 
-  async function createTeamInvite(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (demoMode || userRole !== "owner") return;
-    const email = inviteEmail.trim().toLowerCase();
-    if (!email) return;
-
-    setInviteBusy(true);
-    setInviteUrl("");
-    try {
-      const response = await fetch("/api/team/invite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email })
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Não foi possível liberar o acesso.");
-      setInviteUrl(result.signupUrl || window.location.origin + "/login?mode=signup");
-      setInviteEmail("");
-      setNotice("Acesso liberado para " + email + ". Copie e envie o link de cadastro ao usuário.");
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : "Não foi possível criar o convite.");
-    } finally {
-      setInviteBusy(false);
-    }
-  }
-
-  async function copyInviteUrl() {
-    if (!inviteUrl) return;
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setNotice("Link de cadastro copiado.");
-    } catch {
-      setNotice("Não foi possível copiar automaticamente. Selecione o link para copiá-lo.");
-    }
-  }
-
   async function signOut() {
     if (supabase) await supabase.auth.signOut();
     window.location.href = "/login";
@@ -548,7 +509,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
         </nav>
         <div className="sidebar-bottom">
           <button className={"nav-item " + (activeView === "settings" ? "active" : "")} onClick={() => setActiveView("settings")}><Settings size={18} /><span>Configurações</span></button>
-          <div className="profile-card"><div className="profile-avatar">{initials}</div><div className="profile-meta"><strong>{userRole === "owner" ? "Proprietário" : demoMode ? "Administrador" : "Membro do escritório"}</strong><span>{demoMode ? "Modo demonstração" : userEmail || "Conta CLAVIS"}</span></div></div>
+          <div className="profile-card"><div className="profile-avatar">{initials}</div><div className="profile-meta"><strong>{userRole === "owner" ? "Proprietário" : demoMode ? "Administrador" : "Advogado"}</strong><span>{demoMode ? "Modo demonstração" : userEmail || "Conta CLAVIS"}</span></div></div>
           {!demoMode && <button className="logout-button" onClick={signOut}><LogOut size={16} /> Sair da conta</button>}
         </div>
       </aside>
@@ -703,24 +664,6 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
           {activeView === "settings" && <section className="settings-grid">
             <article className="panel settings-card"><div className="settings-card-icon"><ShieldCheck size={21} /></div><span className="eyebrow">CONTA E SEGURANÇA</span><h3>Ambiente CLAVIS</h3><p>Os dados de cada usuário são isolados pelas políticas de segurança do banco. A autenticação é gerenciada pelo Supabase.</p><div className="settings-detail"><span>Conta conectada</span><strong>{demoMode ? "Demonstração" : userEmail}</strong></div><div className="settings-detail"><span>Banco de dados</span><strong>{demoMode ? "Aguardando configuração" : "Supabase"}</strong></div></article>
             <article className="panel settings-card"><div className="settings-card-icon"><Cloud size={21} /></div><span className="eyebrow">ARMAZENAMENTO</span><h3>Microsoft OneDrive</h3><p>Conecte sua conta Microsoft pessoal ou corporativa. Cada usuário mantém seus próprios arquivos e permissões.</p><div className="settings-detail"><span>Status</span><strong>{driveConnected ? "Conectado" : "Não conectado"}</strong></div>{driveConnected && <div className="settings-detail"><span>Conta</span><strong>{driveEmail}</strong></div>}<div className="settings-actions">{driveConnected ? <button className="button button-outline" onClick={disconnectDrive}>Desconectar OneDrive</button> : <button className="button button-primary" onClick={connectDrive}>Conectar minha conta Microsoft</button>}</div></article>
-            {userRole === "owner" && <article className="panel settings-card wide">
-              <div className="settings-card-icon"><UserPlus size={21} /></div>
-              <span className="eyebrow">EQUIPE E ACESSOS</span>
-              <h3>Convidar usuário</h3>
-              <p>Libere um login individual para um membro da equipe. Cada pessoa terá seus próprios clientes, atendimentos, documentos e conexão OneDrive.</p>
-              <form className="team-invite-form" onSubmit={createTeamInvite}>
-                <label htmlFor="team-invite-email">E-mail do usuário
-                  <input id="team-invite-email" type="email" value={inviteEmail} onChange={(event) => setInviteEmail(event.target.value)} placeholder="nome@escritorio.com.br" autoComplete="email" required />
-                </label>
-                <button className="button button-primary" type="submit" disabled={inviteBusy}>
-                  <UserPlus size={16} /> {inviteBusy ? "Liberando acesso..." : "Liberar acesso"}
-                </button>
-              </form>
-              {inviteUrl && <div className="team-invite-link">
-                <span>Convite liberado. Envie este link ao usuário; ele deverá criar a conta usando o mesmo e-mail autorizado.</span>
-                <div><input aria-label="Link de cadastro do CLAVIS" value={inviteUrl} readOnly /><button className="button button-outline button-small" type="button" onClick={() => void copyInviteUrl()}><Copy size={15} /> Copiar link</button></div>
-              </div>}
-            </article>}
             <article className="panel settings-card wide"><div className="settings-card-icon"><FileSpreadsheet size={21} /></div><span className="eyebrow">PRODUTIVIDADE</span><h3>Word e Excel</h3><p>O CLAVIS cria arquivos DOCX e XLSX no OneDrive. Para edição Microsoft completa, os arquivos são abertos no Office para a Web. A incorporação editável em iframe depende de aprovação e integração WOPI.</p><button className="subtle-link" onClick={() => setActiveView("office")}>Abrir central Word & Excel <ArrowUpRight size={15} /></button></article>
           </section>}
         </div>
