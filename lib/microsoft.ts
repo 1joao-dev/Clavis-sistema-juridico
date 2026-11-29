@@ -1,6 +1,6 @@
 import { ConfidentialClientApplication } from "@azure/msal-node";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
-import { createSupabaseAdmin } from "@/lib/supabase/admin";
+import { createClient } from "@/lib/supabase/server";
 
 export const MICROSOFT_SCOPES = ["User.Read", "Files.ReadWrite"];
 
@@ -78,8 +78,10 @@ export function decryptSecret(value: string) {
 }
 
 export async function getMicrosoftAccessToken(userId: string) {
-  const admin = createSupabaseAdmin();
-  const { data: connection, error } = await admin.from("microsoft_connections")
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user || user.id !== userId) throw new Error("Sessão não autenticada para o OneDrive.");
+  const { data: connection, error } = await supabase.from("microsoft_connections")
     .select("token_cache_encrypted").eq("user_id", userId).maybeSingle();
   if (error || !connection?.token_cache_encrypted) {
     throw new Error("Conecte o OneDrive antes de acessar os arquivos.");
@@ -92,7 +94,7 @@ export async function getMicrosoftAccessToken(userId: string) {
   if (!accounts.length) throw new Error("Sessão Microsoft expirada. Reconecte o OneDrive.");
 
   const result = await client.acquireTokenSilent({ account: accounts[0], scopes: MICROSOFT_SCOPES });
-  await admin.from("microsoft_connections").update({
+  await supabase.from("microsoft_connections").update({
     token_cache_encrypted: encryptSecret(cache.serialize()),
     updated_at: new Date().toISOString()
   }).eq("user_id", userId);
@@ -139,8 +141,10 @@ async function ensureFolder(userId: string, parentId: string | null, name: strin
 }
 
 export async function ensureClientFolder(userId: string, clientId: string) {
-  const admin = createSupabaseAdmin();
-  const { data: client, error } = await admin.from("clients")
+  const supabase = await createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+  if (authError || !user || user.id !== userId) throw new Error("Sessão não autenticada para o OneDrive.");
+  const { data: client, error } = await supabase.from("clients")
     .select("id,full_name,onedrive_folder_id")
     .eq("id", clientId).eq("owner_id", userId).single();
   if (error || !client) throw new Error("Cliente não encontrado ou sem permissão.");
@@ -152,7 +156,7 @@ export async function ensureClientFolder(userId: string, clientId: string) {
   const clients = await ensureFolder(userId, root.id, "Clientes");
   const safeClientName = client.full_name.replace(/[\\/:*?"<>|]/g, "-").replace(/[. ]+$/g, "").trim();
   const folder = await ensureFolder(userId, clients.id, client.id + " - " + safeClientName);
-  await admin.from("clients").update({ onedrive_folder_id: folder.id })
+  await supabase.from("clients").update({ onedrive_folder_id: folder.id })
     .eq("id", client.id).eq("owner_id", userId);
   return folder;
 }
@@ -188,4 +192,3 @@ export async function uploadToOneDrive(
   if (!uploaded) throw new Error("O OneDrive não confirmou o arquivo enviado.");
   return uploaded;
 }
-export { createSupabaseAdmin } from "@/lib/supabase/admin";
