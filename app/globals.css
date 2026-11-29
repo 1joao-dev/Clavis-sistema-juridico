@@ -589,3 +589,82 @@ body{font-family:'Inter',sans-serif;background:#080b0f}
   .process-movement-row{gap:7px}
   .process-movement-row .text-button{font-size:8px}
 }
+
+
+/* CLAVIS — agenda, prazos e tarefas */
+.agenda-page{display:flex;flex-direction:column;gap:15px}
+.agenda-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.agenda-summary-grid .metric-card{min-height:112px;padding:15px}
+.agenda-summary-grid .metric-label{display:flex;align-items:center;gap:8px}
+.agenda-summary-grid .metric-label svg{color:var(--gold)}
+.agenda-summary-grid .metric-card>strong{margin-top:10px}
+.agenda-panel{padding-bottom:18px}
+.agenda-filter{min-width:125px}
+.agenda-list{display:flex;flex-direction:column;gap:9px}
+.agenda-item-card{display:flex;align-items:center;justify-content:space-between;gap:15px;padding:15px;border:1px solid rgba(255,255,255,.07);border-radius:11px;background:linear-gradient(145deg,#171a1f,#111419);transition:border-color .18s ease,background .18s ease}
+.agenda-item-card:hover{border-color:rgba(215,173,98,.2)}
+.agenda-item-card.overdue{border-color:rgba(226,139,131,.28);background:linear-gradient(100deg,rgba(226,139,131,.055),#14171b 42%)}
+.agenda-item-card.completed{opacity:.72}
+.agenda-item-main{display:flex;align-items:flex-start;gap:12px;min-width:0;flex:1}
+.agenda-item-icon{width:39px;height:39px;flex:0 0 39px;display:grid;place-items:center;border-radius:10px;background:rgba(215,173,98,.09);color:var(--gold-light)}
+.agenda-item-icon.hearing{background:rgba(111,155,210,.1);color:#9ec4ed}
+.agenda-item-icon.meeting{background:rgba(153,129,205,.1);color:#c1a9ed}
+.agenda-item-icon.task{background:rgba(123,198,156,.09);color:#91d0a8}
+.agenda-item-content{min-width:0;flex:1}
+.agenda-item-tags{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px}
+.agenda-category-tag,.agenda-priority-tag,.agenda-overdue-tag,.agenda-completed-tag,.agenda-cancelled-tag{display:inline-flex;align-items:center;padding:3px 7px;border-radius:5px;font-size:9px;font-weight:700;line-height:1.2}
+.agenda-category-tag{background:rgba(215,173,98,.1);color:#e2c68f}
+.agenda-category-tag.hearing{background:rgba(111,155,210,.12);color:#a7c8ed}
+.agenda-category-tag.meeting{background:rgba(153,129,205,.12);color:#c2afe9}
+.agenda-category-tag.task{background:rgba(123,198,156,.1);color:#9dd6b1}
+.agenda-priority-tag{background:rgba(255,255,255,.055);color:#aeb6c0}
+.agenda-priority-tag.high,.agenda-priority-tag.urgent{background:rgba(226,139,131,.1);color:#e7a39a}
+.agenda-priority-tag.low{background:rgba(123,198,156,.08);color:#98cba8}
+.agenda-overdue-tag{background:rgba(226,139,131,.13);color:#efa79c}
+.agenda-completed-tag{background:rgba(123,198,156,.1);color:#9bd4ad}
+.agenda-cancelled-tag{background:rgba(255,255,255,.06);color:#929aa4}
+.agenda-item-content h4{margin:0 0 6px;color:#f0f1f3;font-size:12px;font-weight:700;line-height:1.45}
+.agenda-item-card.completed .agenda-item-content h4{text-decoration:line-through;color:#a0a6af}
+.agenda-item-meta{display:flex;align-items:center;gap:11px;flex-wrap:wrap;color:#929ba6;font-size:10px}
+.agenda-item-meta span{display:inline-flex;align-items:center;gap:5px}
+.agenda-item-meta svg{color:#b99a5f}
+.agenda-item-content>p{margin:7px 0 0;color:#aab1ba;font-size:10px;line-height:1.55;white-space:pre-wrap}
+.agenda-reminder{display:flex;align-items:center;gap:5px;margin-top:7px;color:#c6ad78;font-size:9px}
+.agenda-item-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.agenda-item-actions .button{min-height:30px}
+.agenda-dashboard-panel{margin-top:16px}
+.agenda-preview-list{display:flex;flex-direction:column}
+.agenda-preview-row{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.agenda-preview-row.overdue .agenda-preview-date{color:#e69b90;border-color:rgba(226,139,131,.25);background:rgba(226,139,131,.08)}
+.agenda-preview-date{width:40px;height:42px;flex:0 0 40px;display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid rgba(215,173,98,.17);border-radius:8px;background:rgba(215,173,98,.055);color:#e6ca90}
+.agenda-preview-date strong{font-size:15px;line-height:1}
+.agenda-preview-date small{margin-top:3px;font-size:9px;text-transform:uppercase}
+.agenda-preview-info{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.agenda-preview-info strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e8e9eb;font-size:11px}
+.agenda-preview-info span{color:#8f98a3;font-size:9px;line-height:1.45}
+.field-hint{display:block;margin-top:5px;color:#858e99;font-size:9px;font-weight:400;line-height:1.5}
+@media(max-width:1000px){
+  .agenda-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+  .agenda-page{gap:10px}
+  .agenda-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .agenda-summary-grid .metric-card{min-height:94px;padding:11px}
+  .agenda-summary-grid .metric-label{font-size:9px;gap:6px}
+  .agenda-summary-grid .metric-label svg{width:16px;height:16px}
+  .agenda-summary-grid .metric-card>strong{font-size:23px;margin-top:8px}
+  .agenda-panel{padding:13px}
+  .agenda-panel .list-toolbar{align-items:flex-start;flex-direction:column;gap:12px}
+  .agenda-panel .toolbar-actions{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto}
+  .agenda-filter{min-width:0;width:100%}
+  .agenda-item-card{align-items:flex-start;flex-direction:column;padding:12px;gap:10px}
+  .agenda-item-main{gap:9px;width:100%}
+  .agenda-item-icon{width:33px;height:33px;flex-basis:33px}
+  .agenda-item-content h4{font-size:11px}
+  .agenda-item-meta{gap:7px;font-size:9px}
+  .agenda-item-actions{width:100%;justify-content:flex-end}
+  .agenda-item-actions .button{font-size:9px;padding:0 8px}
+  .agenda-preview-row{gap:8px}
+  .agenda-preview-info strong{font-size:10px}
+  .agenda-preview-info span{font-size:8.5px}
+}
