@@ -3,7 +3,7 @@ import { Document, HeadingLevel, Packer, Paragraph } from "docx";
 import ExcelJS from "exceljs";
 import {
   createMicrosoftClient, MICROSOFT_SCOPES, microsoftRedirectUri,
-  createMicrosoftState, verifyMicrosoftState, encryptSecret,
+  assertMicrosoftConfiguration, createMicrosoftState, verifyMicrosoftState, encryptSecret,
   ensureClientFolder, graphRequest, uploadToOneDrive
 } from "@/lib/microsoft";
 import { createClient, getUserOrThrow } from "@/lib/supabase/server";
@@ -21,6 +21,7 @@ export async function GET(request: Request, context: Context) {
   if (action === "auth") {
     try {
       const user = await getUserOrThrow();
+      assertMicrosoftConfiguration();
       const client = createMicrosoftClient();
       const authUrl = await client.getAuthCodeUrl({
         scopes: MICROSOFT_SCOPES,
@@ -30,13 +31,20 @@ export async function GET(request: Request, context: Context) {
       });
       return NextResponse.redirect(authUrl);
     } catch (error) {
-      return NextResponse.json({ error: error instanceof Error ? error.message : "Falha ao iniciar a conexão Microsoft." }, { status: 400 });
+      const message = error instanceof Error ? error.message : "";
+      const missingConfiguration = /Aplicativo Microsoft Entra não configurado|MICROSOFT_|NEXT_PUBLIC_APP_URL/.test(message);
+      const destination = new URL("/", request.url);
+      destination.searchParams.set("onedrive", missingConfiguration ? "setup-required" : "error");
+      return NextResponse.redirect(destination);
     }
   }
 
   if (action === "callback") {
     const url = new URL(request.url);
-    if (url.searchParams.get("error")) return NextResponse.redirect(new URL("/?onedrive=error", request.url));
+    if (url.searchParams.get("error")) {
+      const reason = url.searchParams.get("error") === "access_denied" ? "cancelled" : "error";
+      return NextResponse.redirect(new URL("/?onedrive=" + reason, request.url));
+    }
     try {
       const code = url.searchParams.get("code");
       const state = url.searchParams.get("state");
