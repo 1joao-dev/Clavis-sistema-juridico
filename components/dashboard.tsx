@@ -3,10 +3,10 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import {
-  AlertCircle, ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, CheckCircle2,
-  ChevronRight, Clock3, Cloud, File, FilePlus2, FileSpreadsheet, FileText,
-  FolderOpen, LayoutDashboard, LogOut, Plus, Search, Settings, ShieldCheck,
-  Upload, Users, X
+  AlertCircle, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronDown,
+  ChevronRight, Cloud, File, FilePlus2, FileSpreadsheet, FileText, Folder,
+  FolderOpen, Gavel, LayoutDashboard, LogOut, Plus, Scale, Search, Settings,
+  ShieldCheck, Upload, Users, X
 } from "lucide-react";
 import BrandMark from "@/components/brand";
 
@@ -29,8 +29,8 @@ type DriveFile = {
 const navigation = [
   { id: "overview" as View, label: "Dashboard", icon: LayoutDashboard },
   { id: "clients" as View, label: "Clientes", icon: Users },
-  { id: "attendances" as View, label: "Atendimentos", icon: BriefcaseBusiness },
-  { id: "documents" as View, label: "Documentos", icon: FolderOpen },
+  { id: "attendances" as View, label: "Atendimentos", icon: CalendarDays },
+  { id: "documents" as View, label: "Documentos", icon: FileText },
   { id: "office" as View, label: "Word & Excel", icon: FileSpreadsheet }
 ];
 const titles: Record<View, string> = {
@@ -338,14 +338,14 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
       <section className="main-area">
         <header className="topbar">
           <div className="topbar-heading">
-            <div className="eyebrow">CLAVIS · AMBIENTE JURÍDICO</div>
+            {activeView !== "overview" && <div className="eyebrow">CLAVIS · AMBIENTE JURÍDICO</div>}
             <h1>{activeView === "overview" ? "Olá, Dr. " + displayName : activeTitle}<span className="verified-mark"><ShieldCheck size={15} fill="currentColor" /></span></h1>
             <p>{activeView === "overview" ? "Aqui está o panorama do seu escritório." : "Gestão jurídica completa, segura e organizada."}</p>
           </div>
           <div className="topbar-actions">
-            <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente ou atendimento" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase(); const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundClient ? "clients" : "attendances"); } }} placeholder="Buscar cliente ou atendimento..." /></label>
+            <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente ou atendimento" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase(); const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundClient ? "clients" : "attendances"); } }} placeholder="Buscar processo, cliente ou documento..." /></label>
             <button className="icon-button topbar-notification" onClick={() => setNotice("Você está em dia. Não há notificações novas.")} aria-label="Notificações"><Bell size={18} /><i /></button>
-            <div className="topbar-avatar">{initials}</div>
+            <div className="topbar-avatar-wrap"><div className="topbar-avatar">{initials}</div><ChevronDown size={16} className="topbar-chevron" /></div>
           </div>
         </header>
         {demoMode && <div className="demo-banner"><AlertCircle size={17} /><span><strong>Prévia demonstrativa.</strong> Os registros exibidos são fictícios. Configure o Supabase para salvar dados reais e habilitar o login.</span></div>}
@@ -353,20 +353,16 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
 
         <div className="page-content">
           {activeView === "overview" && <>
-            <div className="welcome-row">
-              <div><span className="eyebrow">PANORAMA DO ESCRITÓRIO</span><h2>Seu escritório, em ordem.</h2><p>Informações importantes e atividades recentes em um só lugar.</p></div>
-              <button className="button button-primary" onClick={() => setAttendanceModal(true)}><Plus size={17} /> Novo atendimento</button>
-            </div>
             <div className="metrics-grid">
-              <article className="metric-card"><div className="metric-top"><span>Atendimentos ativos</span><div className="metric-icon"><BriefcaseBusiness size={18} /></div></div><strong>{inProgress}</strong><small>Em acompanhamento pelo escritório</small></article>
-              <article className="metric-card"><div className="metric-top"><span>Fichas em aberto</span><div className="metric-icon"><Clock3 size={18} /></div></div><strong>{openItems}</strong><small>Novos, aguardando ou em andamento</small></article>
-              <article className="metric-card"><div className="metric-top"><span>Prioridade alta</span><div className="metric-icon gold"><AlertCircle size={18} /></div></div><strong>{urgent}</strong><small>Precisam de atenção</small></article>
-              <article className="metric-card"><div className="metric-top"><span>Clientes cadastrados</span><div className="metric-icon"><Users size={18} /></div></div><strong>{clients.length}</strong><small>Base de clientes do escritório</small></article>
+              <article className="metric-card"><div className="metric-top"><div className="metric-label"><Folder size={24} /><span>Atendimentos ativos</span></div></div><strong>{inProgress}</strong><small>Em acompanhamento pelo escritório</small></article>
+              <article className="metric-card"><div className="metric-top"><div className="metric-label"><CalendarDays size={24} /><span>Fichas em aberto</span></div></div><strong>{openItems}</strong><small>Novos, aguardando ou em andamento</small></article>
+              <article className="metric-card"><div className="metric-top"><div className="metric-label"><Gavel size={24} /><span>Prioridade alta</span></div></div><strong>{urgent}</strong><small>Precisam de atenção</small></article>
+              <article className="metric-card"><div className="metric-top"><div className="metric-label"><Users size={24} /><span>Clientes cadastrados</span></div></div><strong>{clients.length}</strong><small>Base de clientes do escritório</small></article>
             </div>
 
             <div className="dashboard-charts-grid">
               <section className="panel chart-panel">
-                <div className="panel-heading"><div><span className="eyebrow">VISÃO POR ESPECIALIDADE</span><h3>Atendimentos por área</h3></div><span className="chart-caption">{attendances.length} fichas</span></div>
+                <div className="panel-heading"><div className="panel-title-with-icon"><Scale size={27} /><div><span className="eyebrow">VISÃO POR ESPECIALIDADE</span><h3>Atendimentos por área</h3></div></div><span className="chart-caption">{attendances.length} fichas</span></div>
                 <div className="donut-layout">
                   <div className="donut-chart" style={{ background: areaGradient }}><div className="donut-center"><strong>{attendances.length}</strong><span>Fichas</span></div></div>
                   <div className="chart-legend">
@@ -376,7 +372,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
               </section>
 
               <section className="panel chart-panel">
-                <div className="panel-heading"><div><span className="eyebrow">MOVIMENTAÇÃO</span><h3>Evolução dos atendimentos</h3></div><span className="chart-caption">Últimos 6 meses</span></div>
+                <div className="panel-heading"><div className="panel-title-with-icon"><div><span className="eyebrow">MOVIMENTAÇÃO</span><h3>Evolução dos atendimentos</h3></div></div><span className="chart-caption">Últimos 6 meses</span></div>
                 <div className="trend-chart">
                   <div className="trend-axis"><span>{maxTrend}</span><span>{Math.ceil(maxTrend / 2)}</span><span>0</span></div>
                   <svg viewBox="0 0 480 170" role="img" aria-label="Evolução mensal dos atendimentos">
@@ -393,10 +389,10 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
 
             <div className="dashboard-bottom-grid">
               <section className="panel">
-                <div className="panel-heading"><div><span className="eyebrow">ACOMPANHAMENTO</span><h3>Atendimentos que exigem atenção</h3></div><button className="subtle-link" onClick={() => setActiveView("attendances")}>Ver todos <ArrowUpRight size={15} /></button></div>
+                <div className="panel-heading"><div className="panel-title-with-icon"><CalendarDays size={25} className="urgent-heading-icon" /><div><span className="eyebrow">ACOMPANHAMENTO</span><h3>Atendimentos que exigem atenção</h3></div></div><button className="subtle-link" onClick={() => setActiveView("attendances")}>Ver todos <ArrowUpRight size={15} /></button></div>
                 {attentionItems.length ? <div className="attention-list">{attentionItems.map((item) =>
                   <div className="attention-row" key={item.id}>
-                    <div className="attention-icon"><CalendarDays size={17} /></div>
+                    <div className="attention-icon"><CalendarDays size={19} /></div>
                     <div className="attention-main"><strong>{item.title}</strong><span>{clientName(item.client_id)} · {item.area}</span></div>
                     <div className="attention-meta"><span className={"priority-pill " + item.urgency}>{urgencyLabel(item.urgency)}</span><small>{dateLabel(item.meeting_date || item.created_at)}</small></div>
                   </div>
@@ -404,7 +400,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
               </section>
 
               <section className="panel">
-                <div className="panel-heading"><div><span className="eyebrow">ARQUIVOS DO ESCRITÓRIO</span><h3>Documentos recentes</h3></div><button className="subtle-link" onClick={() => setActiveView("documents")}>Ver todos <ArrowUpRight size={15} /></button></div>
+                <div className="panel-heading"><div className="panel-title-with-icon"><FileText size={25} /><div><span className="eyebrow">ARQUIVOS DO ESCRITÓRIO</span><h3>Documentos recentes</h3></div></div><button className="subtle-link" onClick={() => setActiveView("documents")}>Ver todos <ArrowUpRight size={15} /></button></div>
                 {!driveConnected ? <div className="documents-connect"><div className="documents-connect-icon"><Cloud size={21} /></div><div><strong>Conecte o OneDrive</strong><span>Organize os documentos de cada cliente em um só lugar.</span></div><button className="button button-outline button-small" onClick={connectDrive}>Conectar</button></div> : files.length ? <div className="recent-list">{files.slice(0, 4).map((file) =>
                   <div className="recent-item" key={file.id}><div className="recent-file-icon"><FileText size={18} /></div><div className="recent-main"><strong>{file.name}</strong><span>{fileSize(file.size)} · {dateLabel(file.lastModifiedDateTime)}</span></div>{file.webUrl && <a className="icon-button" href={file.webUrl} target="_blank" rel="noreferrer" aria-label="Abrir documento"><ArrowUpRight size={16} /></a>}</div>
                 )}</div> : <div className="empty-state">Nenhum documento encontrado para o cliente selecionado.</div>}
