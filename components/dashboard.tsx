@@ -171,6 +171,27 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   }, [demoMode]);
   useEffect(() => { void loadDriveStatus(); }, [loadDriveStatus]);
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const result = params.get("onedrive");
+    if (!result) return;
+
+    if (result === "connected") {
+      setNotice("OneDrive conectado com sucesso. Seus arquivos já podem ser organizados por cliente.");
+      void loadDriveStatus();
+    } else if (result === "setup-required") {
+      setNotice("A integração Microsoft ainda precisa ser configurada no Vercel. Cadastre o Client ID e o Client Secret do Microsoft Entra para continuar.");
+    } else if (result === "cancelled") {
+      setNotice("A conexão com a Microsoft foi cancelada. Você pode tentar novamente quando quiser.");
+    } else {
+      setNotice("Não foi possível concluir a conexão com o OneDrive. Confira a configuração Microsoft e tente novamente.");
+    }
+
+    params.delete("onedrive");
+    const query = params.toString();
+    window.history.replaceState({}, "", window.location.pathname + (query ? "?" + query : "") + window.location.hash);
+  }, [loadDriveStatus]);
+
   const loadFiles = useCallback(async () => {
     if (demoMode || !selectedClient || !driveConnected) { setFiles([]); return; }
     setDriveLoading(true);
