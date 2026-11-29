@@ -3,10 +3,10 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import {
-  Activity, AlertCircle, ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, CheckCircle2,
+  AlertCircle, ArrowUpRight, Bell, BriefcaseBusiness, CalendarDays, CheckCircle2,
   ChevronRight, Clock3, Cloud, File, FilePlus2, FileSpreadsheet, FileText,
   FolderOpen, LayoutDashboard, LogOut, Plus, Search, Settings, ShieldCheck,
-  TrendingUp, Upload, Users, X
+  Upload, Users, X
 } from "lucide-react";
 import BrandMark from "@/components/brand";
 
@@ -270,7 +270,6 @@ export default function Dashboard({ demoMode = false, userEmail = "" }: { demoMo
   );
   const inProgress = attendances.filter((item) => item.status === "em_andamento").length;
   const urgent = attendances.filter((item) => item.urgency === "urgente" || item.urgency === "alta").length;
-  const completed = attendances.filter((item) => item.status === "concluido").length;
   const openItems = attendances.filter((item) => !["concluido", "arquivado"].includes(item.status)).length;
   const clientName = (id: string) => clients.find((client) => client.id === id)?.full_name ?? "Cliente";
   const officeFiles = files.filter((file) => /\.(docx|xlsx|doc|xls)$/i.test(file.name));
