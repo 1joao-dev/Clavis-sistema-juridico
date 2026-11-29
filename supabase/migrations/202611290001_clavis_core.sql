@@ -114,13 +114,15 @@ create policy documents_delete_own on public.documents for delete to authenticat
 revoke all on public.microsoft_connections from public, anon, authenticated;
 grant all on public.microsoft_connections to service_role;
 
+revoke all on table public.clients, public.attendances, public.documents from public, anon, authenticated;
+revoke all on table public.microsoft_connections from public, anon, authenticated;
 grant usage on schema public to authenticated;
-grant select, insert, update, delete on public.clients, public.attendances to authenticated;
-grant select, insert, delete on public.documents to authenticated;
-grant all on public.clients, public.attendances, public.documents to service_role;
+grant select, insert, update, delete on table public.clients, public.attendances to authenticated;
+grant select, insert, delete on table public.documents to authenticated;
+grant all on table public.clients, public.attendances, public.documents, public.microsoft_connections to service_role;
 
-alter default privileges for role postgres in schema public revoke select, insert, update, delete on tables from anon, authenticated;
-alter default privileges for role postgres in schema public revoke usage, select on sequences from anon, authenticated;
+alter default privileges for role postgres in schema public revoke all on tables from public, anon, authenticated;
+alter default privileges for role postgres in schema public revoke usage, select on sequences from public, anon, authenticated;
 alter default privileges for role postgres in schema public revoke execute on functions from public, anon, authenticated;
 
 create table if not exists private.audit_logs (
