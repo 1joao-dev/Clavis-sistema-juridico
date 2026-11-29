@@ -3,13 +3,13 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import {
-  AlertCircle, AlertTriangle, ArrowUpRight, Bell, CalendarDays, ChevronDown,
-  Cloud, File, FilePlus2, FileSpreadsheet, FileText, Folder, House, LogOut,
+  Activity, AlertCircle, AlertTriangle, ArrowUpRight, Bell, CalendarDays, CheckCircle2, ChevronDown,
+  Clock3, Cloud, File, FilePlus2, FileSpreadsheet, FileText, Folder, House, LogOut,
   Eye, Pencil, Plus, Scale, Search, Settings, ShieldCheck, Trash2, Upload, Users, X
 } from "lucide-react";
 import BrandMark from "@/components/brand";
 
-type View = "overview" | "clients" | "attendances" | "documents" | "office" | "settings";
+type View = "overview" | "clients" | "attendances" | "processes" | "documents" | "office" | "settings";
 type ClientAddress = {
   street?: string; number?: string; complement?: string; neighborhood?: string;
   city?: string; state?: string; zip_code?: string;
@@ -54,17 +54,33 @@ type DriveFile = {
   id: string; name: string; size?: number; webUrl?: string;
   lastModifiedDateTime?: string; file?: Record<string, unknown>;
 };
+type TrackedProcess = {
+  id: string; owner_id: string; client_id: string | null; case_number: string;
+  court: string; system: string; title?: string | null; notes?: string | null;
+  status: "active" | "paused" | "archived"; pje_push_configured: boolean;
+  pje_push_configured_at?: string | null; last_movement_at?: string | null; created_at: string;
+};
+type ProcessMovement = {
+  id: string; owner_id: string; process_id: string; source: "manual" | "pje_push_email" | "official_api";
+  title: string; description?: string | null; occurred_at: string; detected_at: string; read_at?: string | null;
+};
+function formatTjpiCnj(value: string) {
+  const digits = value.replace(/\\D/g, "");
+  if (digits.length !== 20 || digits[13] !== "8" || digits.slice(14, 16) !== "18") return null;
+  return digits.slice(0, 7) + "-" + digits.slice(7, 9) + "." + digits.slice(9, 13) + "." + digits.slice(13, 14) + "." + digits.slice(14, 16) + "." + digits.slice(16, 20);
+}
 
 const navigation = [
   { id: "overview" as View, label: "Dashboard", icon: House },
   { id: "clients" as View, label: "Clientes", icon: Users },
   { id: "attendances" as View, label: "Atendimentos", icon: CalendarDays },
+  { id: "processes" as View, label: "Processos", icon: Scale },
   { id: "documents" as View, label: "Documentos", icon: FileText },
   { id: "office" as View, label: "Word & Excel", icon: FileSpreadsheet }
 ];
 const titles: Record<View, string> = {
   overview: "Visão geral", clients: "Clientes", attendances: "Fichas de atendimento",
-  documents: "Documentos", office: "Word & Excel", settings: "Configurações"
+  processes: "Acompanhamento processual", documents: "Documentos", office: "Word & Excel", settings: "Configurações"
 };
 const demoClients: Client[] = [
   { id: "demo-1", full_name: "Ana Souza", cpf: "000.000.000-00", email: "ana@email.com", phone: "(86) 99999-0001", occupation: "Empresária" },
@@ -103,6 +119,13 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   const [activeView, setActiveView] = useState<View>("overview");
   const [clients, setClients] = useState<Client[]>([]);
   const [attendances, setAttendances] = useState<Attendance[]>([]);
+  const [trackedProcesses, setTrackedProcesses] = useState<TrackedProcess[]>([]);
+  const [processMovements, setProcessMovements] = useState<ProcessMovement[]>([]);
+  const [processModal, setProcessModal] = useState(false);
+  const [movementModal, setMovementModal] = useState(false);
+  const [movementProcessId, setMovementProcessId] = useState("");
+  const [processForm, setProcessForm] = useState({ client_id: "", case_number: "", title: "", notes: "" });
+  const [movementForm, setMovementForm] = useState({ title: "", description: "", occurred_at: new Date().toISOString().slice(0, 16) });
   const [selectedClient, setSelectedClient] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -131,20 +154,28 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     if (demoMode) {
       setClients(demoClients);
       setAttendances(demoAttendances);
+      setTrackedProcesses([]);
+      setProcessMovements([]);
       setLoading(false);
       return;
     }
     if (!supabase) { setLoading(false); return; }
     setLoading(true);
     try {
-      const [clientResult, attendanceResult] = await Promise.all([
+      const [clientResult, attendanceResult, processResult, movementResult] = await Promise.all([
         supabase.from("clients").select("*").order("created_at", { ascending: false }),
-        supabase.from("attendances").select("*").order("created_at", { ascending: false })
+        supabase.from("attendances").select("*").order("created_at", { ascending: false }),
+        supabase.from("tracked_processes").select("*").order("created_at", { ascending: false }),
+        supabase.from("process_movements").select("*").order("occurred_at", { ascending: false })
       ]);
       if (clientResult.error) throw clientResult.error;
       if (attendanceResult.error) throw attendanceResult.error;
+      if (processResult.error) throw processResult.error;
+      if (movementResult.error) throw movementResult.error;
       setClients((clientResult.data ?? []) as Client[]);
       setAttendances((attendanceResult.data ?? []) as Attendance[]);
+      setTrackedProcesses((processResult.data ?? []) as TrackedProcess[]);
+      setProcessMovements((movementResult.data ?? []) as ProcessMovement[]);
     } catch (error) {
       setNotice(error instanceof Error ? error.message : "Não foi possível carregar os registros.");
     } finally {
@@ -377,6 +408,110 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     } finally { setSaving(false); }
   }
 
+  async function saveTrackedProcess(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (demoMode || !supabase) { setNotice("O acompanhamento processual real exige uma conta conectada."); return; }
+    const formattedNumber = formatTjpiCnj(processForm.case_number);
+    if (!formattedNumber) {
+      setNotice("Informe um número CNJ válido do TJPI. Confira os 20 dígitos e o segmento 8.18.");
+      return;
+    }
+    setSaving(true);
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+      const { error } = await supabase.from("tracked_processes").insert({
+        owner_id: user.id,
+        client_id: processForm.client_id || null,
+        case_number: formattedNumber,
+        court: "TJPI",
+        system: "PJe",
+        title: processForm.title.trim() || null,
+        notes: processForm.notes.trim() || null
+      });
+      if (error?.code === "23505") throw new Error("Este processo já está cadastrado na sua conta.");
+      if (error) throw error;
+      setProcessForm({ client_id: "", case_number: "", title: "", notes: "" });
+      setProcessModal(false);
+      setNotice("Processo adicionado ao seu acompanhamento.");
+      await loadData();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Não foi possível cadastrar o processo.");
+    } finally { setSaving(false); }
+  }
+
+  function openMovementModal(processId: string) {
+    setMovementProcessId(processId);
+    setMovementForm({ title: "", description: "", occurred_at: new Date().toISOString().slice(0, 16) });
+    setMovementModal(true);
+  }
+
+  async function saveProcessMovement(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (demoMode || !supabase) { setNotice("O registro de movimentações exige uma conta conectada."); return; }
+    if (!movementProcessId || !movementForm.title.trim()) return;
+    setSaving(true);
+    try {
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (!user) throw new Error("Sua sessão expirou. Entre novamente.");
+      const { error } = await supabase.from("process_movements").insert({
+        owner_id: user.id,
+        process_id: movementProcessId,
+        source: "manual",
+        title: movementForm.title.trim(),
+        description: movementForm.description.trim() || null,
+        occurred_at: new Date(movementForm.occurred_at).toISOString()
+      });
+      if (error) throw error;
+      setMovementModal(false);
+      setNotice("Movimentação registrada no histórico do processo.");
+      await loadData();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Não foi possível registrar a movimentação.");
+    } finally { setSaving(false); }
+  }
+
+  async function togglePjePush(process: TrackedProcess) {
+    if (demoMode || !supabase) { setNotice("Configure o Supabase para atualizar o acompanhamento."); return; }
+    const nextValue = !process.pje_push_configured;
+    const { data, error } = await supabase.from("tracked_processes")
+      .update({
+        pje_push_configured: nextValue,
+        pje_push_configured_at: nextValue ? new Date().toISOString() : null
+      })
+      .eq("id", process.id)
+      .select("id")
+      .maybeSingle();
+    if (error) { setNotice(error.message); return; }
+    if (!data) { setNotice("Processo não encontrado ou sem permissão."); return; }
+    setTrackedProcesses((current) => current.map((item) => item.id === process.id
+      ? { ...item, pje_push_configured: nextValue, pje_push_configured_at: nextValue ? new Date().toISOString() : null }
+      : item));
+    setNotice(nextValue
+      ? "Status atualizado. Confirme que o PJe Push foi ativado no portal oficial."
+      : "O CLAVIS voltou a indicar que o PJe Push precisa ser configurado.");
+  }
+
+  async function markMovementRead(movement: ProcessMovement) {
+    if (demoMode || !supabase || movement.read_at) return;
+    const readAt = new Date().toISOString();
+    const { error } = await supabase.from("process_movements").update({ read_at: readAt }).eq("id", movement.id);
+    if (error) { setNotice("Não foi possível atualizar a notificação."); return; }
+    setProcessMovements((current) => current.map((item) => item.id === movement.id ? { ...item, read_at: readAt } : item));
+  }
+
+  async function deleteTrackedProcess(process: TrackedProcess) {
+    if (demoMode || !supabase) return;
+    if (!window.confirm("Remover o processo " + process.case_number + " e seu histórico de movimentações deste CLAVIS?")) return;
+    const { error } = await supabase.from("tracked_processes").delete().eq("id", process.id);
+    if (error) { setNotice(error.message); return; }
+    setTrackedProcesses((current) => current.filter((item) => item.id !== process.id));
+    setProcessMovements((current) => current.filter((item) => item.process_id !== process.id));
+    setNotice("Processo removido do seu acompanhamento.");
+  }
+
   function connectDrive() {
     if (demoMode) { setNotice("A conexão real do OneDrive será ativada após configurar Supabase e credenciais Microsoft."); return; }
     window.location.href = "/api/microsoft/auth";
@@ -455,6 +590,11 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   const filteredAttendances = attendances.filter((item) =>
     [item.title, item.area, item.case_type, clientName(item.client_id)].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase())
   );
+  const filteredProcesses = trackedProcesses.filter((item) =>
+    [item.case_number, item.title, item.notes, clientName(item.client_id || "")].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase())
+  );
+  const unreadMovementCount = processMovements.filter((item) => !item.read_at).length;
+  const movementsForProcess = (processId: string) => processMovements.filter((item) => item.process_id === processId);
   const attentionItems = attendances.filter((item) =>
     ["urgente", "alta"].includes(item.urgency) || ["aguardando", "novo"].includes(item.status)
   ).slice(0, 4);
@@ -504,6 +644,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
             return <button key={item.id} className={"nav-item " + (activeView === item.id ? "active" : "")} onClick={() => setActiveView(item.id)}>
               <Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>
               {item.id === "attendances" && attendances.length > 0 && <small>{attendances.length}</small>}
+              {item.id === "processes" && unreadMovementCount > 0 && <small>{unreadMovementCount}</small>}
             </button>;
           })}
         </nav>
@@ -523,7 +664,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
           </div>
           <div className="topbar-actions">
             <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente ou atendimento" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase(); const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundClient ? "clients" : "attendances"); } }} placeholder="Buscar processo, cliente ou documento..." /></label>
-            <button className="icon-button topbar-notification" onClick={() => setNotice("Você está em dia. Não há notificações novas.")} aria-label="Notificações"><Bell size={18} /><i /></button>
+            <button className="icon-button topbar-notification" onClick={() => setActiveView("processes")} aria-label="Notificações"><Bell size={18} />{unreadMovementCount > 0 && <i />}</button>
             <div className="topbar-avatar-wrap"><div className="topbar-avatar">{initials}</div><ChevronDown size={16} className="topbar-chevron" /></div>
           </div>
         </header>
@@ -588,6 +729,64 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
 
             <section className="integration-strip"><div className="integration-symbol"><ShieldCheck size={22} /></div><div><strong>Segurança em primeiro lugar.</strong><span>Registros isolados por usuário, trilha de auditoria e armazenamento conectado ao OneDrive.</span></div><button className="subtle-link" onClick={() => setActiveView("settings")}>Ver segurança <ArrowUpRight size={15} /></button></section>
           </>}
+
+          {activeView === "processes" && <section className="processes-page">
+            <div className="processes-summary-grid">
+              <article className="metric-card"><div className="metric-top"><div className="metric-label"><Scale size={21} /><span>Processos acompanhados</span></div></div><strong>{trackedProcesses.length}</strong><small>Vinculados ao seu login</small></article>
+              <article className="metric-card"><div className="metric-top"><div className="metric-label"><Bell size={21} /><span>PJe Push configurado</span></div></div><strong>{trackedProcesses.filter((item) => item.pje_push_configured).length}</strong><small>Marcados como ativos no portal</small></article>
+              <article className="metric-card"><div className="metric-top"><div className="metric-label"><Activity size={21} /><span>Movimentações não lidas</span></div></div><strong>{unreadMovementCount}</strong><small>No histórico deste usuário</small></article>
+            </div>
+
+            <section className="panel pje-guide-panel">
+              <div className="pje-guide-heading">
+                <div className="pje-guide-icon"><ShieldCheck size={22} /></div>
+                <div><span className="eyebrow">INTEGRAÇÃO OFICIAL · TJPI</span><h3>PJe Push — alertas por e-mail</h3><p>O PJe permite que o advogado assine o acompanhamento de um processo e receba informativos no e-mail cadastrado no próprio tribunal.</p></div>
+              </div>
+              <div className="pje-guide-steps">
+                <div><strong>01</strong><span>Abra o portal oficial do TJPI e entre no PJe com seu próprio acesso.</span></div>
+                <div><strong>02</strong><span>No processo, acesse Processo → Outras ações → Incluir no push.</span></div>
+                <div><strong>03</strong><span>Confirme o número e a observação. O PJe enviará os informativos ao e-mail cadastrado no tribunal.</span></div>
+              </div>
+              <div className="pje-guide-footer">
+                <a className="button button-primary" href="https://www.tjpi.jus.br/portaltjpi/pje/" target="_blank" rel="noreferrer">Abrir PJe TJPI <ArrowUpRight size={15} /></a>
+                <span><CheckCircle2 size={15} /> O CLAVIS não solicita nem armazena sua senha do PJe.</span>
+              </div>
+              <div className="pje-integration-notice"><AlertCircle size={16} /><span><strong>Transparência:</strong> nesta etapa, o CLAVIS organiza os processos e o histórico registrado pelo advogado. A leitura automática dos e-mails do PJe Push ainda depende de uma integração de recebimento autorizada; não exibimos movimentações como automáticas antes dessa conexão.</span></div>
+            </section>
+
+            <section className="panel page-panel process-list-panel">
+              <div className="list-toolbar">
+                <div><span className="eyebrow">ACERVO PROCESSUAL</span><h3>Meus processos <span className="count-pill">{trackedProcesses.length}</span></h3><p>Os processos cadastrados aqui são privados e vinculados somente à sua conta.</p></div>
+                <div className="toolbar-actions"><div className="search-field"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar número ou cliente..." /></div><button className="button button-primary" onClick={() => { setProcessForm({ client_id: "", case_number: "", title: "", notes: "" }); setProcessModal(true); }}><Plus size={17} /> Adicionar processo</button></div>
+              </div>
+              {loading ? <div className="empty-state">Carregando processos...</div> : filteredProcesses.length === 0 ? <div className="empty-state">{search ? "Nenhum processo corresponde à busca." : "Você ainda não cadastrou processos. Adicione o primeiro para organizar o acompanhamento."}<button className="button button-primary" onClick={() => setProcessModal(true)}><Plus size={16} /> Cadastrar processo</button></div> : <div className="process-list">
+                {filteredProcesses.map((process) => {
+                  const movements = movementsForProcess(process.id);
+                  return <article className="process-card" key={process.id}>
+                    <div className="process-card-header">
+                      <div><span className="eyebrow">TJPI · PJe</span><h4>{process.title || "Processo judicial"}</h4><strong className="process-number">{process.case_number}</strong><small>{process.client_id ? clientName(process.client_id) : "Sem cliente vinculado"} · Cadastrado em {dateLabel(process.created_at)}</small></div>
+                      <span className={"process-push-status " + (process.pje_push_configured ? "configured" : "pending")}>{process.pje_push_configured ? "PJe Push marcado como ativo" : "PJe Push pendente"}</span>
+                    </div>
+                    {process.notes && <p className="process-notes">{process.notes}</p>}
+                    <div className="process-card-actions">
+                      <button className="button button-outline button-small" onClick={() => openMovementModal(process.id)}><Plus size={14} /> Registrar movimentação</button>
+                      <button className="button button-ghost button-small" onClick={() => void togglePjePush(process)}>{process.pje_push_configured ? "Rever status do Push" : "Marcar Push como configurado"}</button>
+                      <a className="button button-ghost button-small" href="https://www.tjpi.jus.br/portaltjpi/pje/" target="_blank" rel="noreferrer">Consultar no TJPI <ArrowUpRight size={13} /></a>
+                      <button className="icon-button danger-action" title="Remover processo" aria-label="Remover processo" onClick={() => void deleteTrackedProcess(process)}><Trash2 size={15} /></button>
+                    </div>
+                    <div className="process-movements">
+                      <div className="process-movements-heading"><strong>Histórico de movimentações</strong><span>{movements.length} registro(s)</span></div>
+                      {movements.length === 0 ? <p className="empty-state">Nenhuma movimentação registrada no CLAVIS ainda.</p> : movements.slice(0, 5).map((movement) => <div className={"process-movement-row " + (!movement.read_at ? "unread" : "")} key={movement.id}>
+                        <div className="process-movement-dot"><Activity size={14} /></div>
+                        <div className="process-movement-content"><strong>{movement.title}</strong>{movement.description && <p>{movement.description}</p>}<small>{new Date(movement.occurred_at).toLocaleString("pt-BR")} · {movement.source === "manual" ? "Registro manual" : "Fonte integrada"}</small></div>
+                        {!movement.read_at && <button className="text-button" onClick={() => void markMovementRead(movement)}>Marcar como lida</button>}
+                      </div>)}
+                    </div>
+                  </article>;
+                })}
+              </div>}
+            </section>
+          </section>}
 
           {activeView === "clients" && <section className="panel page-panel">
             <div className="list-toolbar">
@@ -668,6 +867,31 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
           </section>}
         </div>
       </section>
+
+      {processModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setProcessModal(false); }}>
+        <section className="modal-card modal-large">
+          <div className="modal-heading"><div><span className="eyebrow">TJPI · PJe</span><h3>Adicionar processo</h3><p>Cadastre o número CNJ para organizar o acompanhamento na sua conta.</p></div><button className="icon-button" onClick={() => setProcessModal(false)} aria-label="Fechar"><X size={18} /></button></div>
+          <form onSubmit={saveTrackedProcess}><div className="form-grid">
+            <label className="field-full">Número do processo (CNJ) *<input required value={processForm.case_number} onChange={(event) => setProcessForm({ ...processForm, case_number: event.target.value })} placeholder="0000000-00.0000.8.18.0000" autoComplete="off" /></label>
+            <label className="field-full">Vincular a um cliente (opcional)<select value={processForm.client_id} onChange={(event) => setProcessForm({ ...processForm, client_id: event.target.value })}><option value="">Sem cliente vinculado</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.full_name}</option>)}</select></label>
+            <label className="field-full">Identificação interna<input value={processForm.title} onChange={(event) => setProcessForm({ ...processForm, title: event.target.value })} placeholder="Ex.: Ação de cobrança — Empresa X" /></label>
+            <label className="field-full">Observações internas<textarea rows={3} value={processForm.notes} onChange={(event) => setProcessForm({ ...processForm, notes: event.target.value })} placeholder="Anotações privadas do advogado..." /></label>
+          </div><div className="pje-modal-note"><ShieldCheck size={16} /><span>O processo será salvo somente na sua conta. O cadastro no CLAVIS não substitui a inclusão no PJe Push do tribunal.</span></div>
+          <div className="modal-actions"><button type="button" className="button button-ghost" onClick={() => setProcessModal(false)}>Cancelar</button><button className="button button-primary" disabled={saving}>{saving ? "Salvando..." : "Salvar processo"}</button></div></form>
+        </section>
+      </div>}
+
+      {movementModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setMovementModal(false); }}>
+        <section className="modal-card modal-large">
+          <div className="modal-heading"><div><span className="eyebrow">HISTÓRICO PROCESSUAL</span><h3>Registrar movimentação</h3><p>Registre uma atualização consultada pelo advogado no PJe.</p></div><button className="icon-button" onClick={() => setMovementModal(false)} aria-label="Fechar"><X size={18} /></button></div>
+          <form onSubmit={saveProcessMovement}><div className="form-grid">
+            <label className="field-full">Movimentação *<input required value={movementForm.title} onChange={(event) => setMovementForm({ ...movementForm, title: event.target.value })} placeholder="Ex.: Juntada de petição" /></label>
+            <label className="field-full">Data e hora da movimentação *<input required type="datetime-local" value={movementForm.occurred_at} onChange={(event) => setMovementForm({ ...movementForm, occurred_at: event.target.value })} /></label>
+            <label className="field-full">Detalhes<textarea rows={3} value={movementForm.description} onChange={(event) => setMovementForm({ ...movementForm, description: event.target.value })} placeholder="Resumo da movimentação conforme consta no PJe..." /></label>
+          </div><div className="pje-modal-note"><AlertCircle size={16} /><span>Este registro será identificado como manual. Ele não será apresentado como uma atualização automática do tribunal.</span></div>
+          <div className="modal-actions"><button type="button" className="button button-ghost" onClick={() => setMovementModal(false)}>Cancelar</button><button className="button button-primary" disabled={saving}>{saving ? "Salvando..." : "Registrar movimentação"}</button></div></form>
+        </section>
+      </div>}
 
       {clientModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setClientModal(false); setEditingClient(null); } }}>
         <section className="modal-card modal-large">
