@@ -112,7 +112,22 @@ drop policy if exists documents_delete_own on public.documents;
 create policy documents_delete_own on public.documents for delete to authenticated using ((select auth.uid()) = owner_id);
 
 revoke all on public.microsoft_connections from public, anon, authenticated;
+grant select, insert, update, delete on public.microsoft_connections to authenticated;
 grant all on public.microsoft_connections to service_role;
+
+drop policy if exists microsoft_connections_select_own on public.microsoft_connections;
+create policy microsoft_connections_select_own on public.microsoft_connections
+  for select to authenticated using ((select auth.uid()) = user_id);
+drop policy if exists microsoft_connections_insert_own on public.microsoft_connections;
+create policy microsoft_connections_insert_own on public.microsoft_connections
+  for insert to authenticated with check ((select auth.uid()) = user_id);
+drop policy if exists microsoft_connections_update_own on public.microsoft_connections;
+create policy microsoft_connections_update_own on public.microsoft_connections
+  for update to authenticated using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
+drop policy if exists microsoft_connections_delete_own on public.microsoft_connections;
+create policy microsoft_connections_delete_own on public.microsoft_connections
+  for delete to authenticated using ((select auth.uid()) = user_id);
 
 revoke all on table public.clients, public.attendances, public.documents from public, anon, authenticated;
 revoke all on table public.microsoft_connections from public, anon, authenticated;
