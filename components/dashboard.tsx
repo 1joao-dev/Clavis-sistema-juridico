@@ -93,6 +93,10 @@ const demoAttendances: Attendance[] = [
   { id: "att-3", client_id: "demo-3", title: "Consulta inicial", area: "Família", urgency: "baixa", status: "concluido", created_at: new Date().toISOString() }
 ];
 
+function localDateTimeValue() {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
 function dateLabel(value?: string | null) {
   if (!value) return "—";
   return new Date(value).toLocaleDateString("pt-BR");
@@ -125,7 +129,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   const [movementModal, setMovementModal] = useState(false);
   const [movementProcessId, setMovementProcessId] = useState("");
   const [processForm, setProcessForm] = useState({ client_id: "", case_number: "", title: "", notes: "" });
-  const [movementForm, setMovementForm] = useState({ title: "", description: "", occurred_at: new Date().toISOString().slice(0, 16) });
+  const [movementForm, setMovementForm] = useState({ title: "", description: "", occurred_at: localDateTimeValue() });
   const [selectedClient, setSelectedClient] = useState("");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -443,7 +447,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
 
   function openMovementModal(processId: string) {
     setMovementProcessId(processId);
-    setMovementForm({ title: "", description: "", occurred_at: new Date().toISOString().slice(0, 16) });
+    setMovementForm({ title: "", description: "", occurred_at: localDateTimeValue() });
     setMovementModal(true);
   }
 
@@ -663,7 +667,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
             <p>{activeView === "overview" ? "Aqui está o panorama do seu escritório." : "Gestão jurídica completa, segura e organizada."}</p>
           </div>
           <div className="topbar-actions">
-            <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente ou atendimento" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase(); const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundClient ? "clients" : "attendances"); } }} placeholder="Buscar processo, cliente ou documento..." /></label>
+            <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente ou atendimento" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase(); const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundProcess = trackedProcesses.some((item) => [item.case_number, item.title, item.notes].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundProcess ? "processes" : foundClient ? "clients" : "attendances"); } }} placeholder="Buscar processo, cliente ou documento..." /></label>
             <button className="icon-button topbar-notification" onClick={() => setActiveView("processes")} aria-label="Notificações"><Bell size={18} />{unreadMovementCount > 0 && <i />}</button>
             <div className="topbar-avatar-wrap"><div className="topbar-avatar">{initials}</div><ChevronDown size={16} className="topbar-chevron" /></div>
           </div>
