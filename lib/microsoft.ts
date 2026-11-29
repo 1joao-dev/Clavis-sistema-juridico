@@ -187,3 +187,4 @@ export async function uploadToOneDrive(
   if (!uploaded) throw new Error("O OneDrive não confirmou o arquivo enviado.");
   return uploaded;
 }
+export { createSupabaseAdmin } from "@/lib/supabase/admin";
