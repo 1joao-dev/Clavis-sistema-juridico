@@ -65,7 +65,7 @@ type ProcessMovement = {
   title: string; description?: string | null; occurred_at: string; detected_at: string; read_at?: string | null;
 };
 function formatTjpiCnj(value: string) {
-  const digits = value.replace(/\\D/g, "");
+  const digits = value.replace(/\D/g, "");
   if (digits.length !== 20 || digits[13] !== "8" || digits.slice(14, 16) !== "18") return null;
   return digits.slice(0, 7) + "-" + digits.slice(7, 9) + "." + digits.slice(9, 13) + "." + digits.slice(13, 14) + "." + digits.slice(14, 16) + "." + digits.slice(16, 20);
 }
@@ -770,7 +770,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
                     {process.notes && <p className="process-notes">{process.notes}</p>}
                     <div className="process-card-actions">
                       <button className="button button-outline button-small" onClick={() => openMovementModal(process.id)}><Plus size={14} /> Registrar movimentação</button>
-                      <button className="button button-ghost button-small" onClick={() => void togglePjePush(process)}>{process.pje_push_configured ? "Rever status do Push" : "Marcar Push como configurado"}</button>
+                      <button className="button button-ghost button-small" onClick={() => void togglePjePush(process)}>{process.pje_push_configured ? "Rever status do Push" : "Confirmar Push ativado no PJe"}</button>
                       <a className="button button-ghost button-small" href="https://www.tjpi.jus.br/portaltjpi/pje/" target="_blank" rel="noreferrer">Consultar no TJPI <ArrowUpRight size={13} /></a>
                       <button className="icon-button danger-action" title="Remover processo" aria-label="Remover processo" onClick={() => void deleteTrackedProcess(process)}><Trash2 size={15} /></button>
                     </div>
