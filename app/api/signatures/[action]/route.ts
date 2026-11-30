@@ -153,8 +153,7 @@ export async function POST(request: Request, context: Context) {
       if (error || !data) throw error ?? new Error("Não foi possível criar a solicitação.");
       return NextResponse.json({
         request: data,
-        downloadUrl: "/api/signatures/download?requestId=" + encodeURIComponent(data.id) + "&version=original",
-        clientFolderId: folder.id
+        downloadUrl: "/api/signatures/download?requestId=" + encodeURIComponent(data.id) + "&version=original"
       });
     }
 
