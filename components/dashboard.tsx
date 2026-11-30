@@ -1158,11 +1158,11 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
                     <a className="button button-outline button-small" href={"/api/signatures/download?requestId=" + encodeURIComponent(item.id) + "&version=original"}><Download size={14} /> Baixar original</a>
                     {item.status === "awaiting_signature" && <>
                       {item.method === "govbr" ? <a className="button button-primary button-small" href="https://assinador.iti.br/" target="_blank" rel="noreferrer">Assinar no Gov.br <ExternalLink size={13} /></a> : <span className="signature-local-hint"><LockKeyhole size={13} /> Assine no aplicativo do token A3 instalado no computador</span>}
-                      <form className="signature-upload-form" onSubmit={(event) => void uploadSignedDocument(event, item.id)}>
-                        <label className="signature-file-pick">Selecionar PDF assinado<input type="file" name="signedFile" accept="application/pdf,.pdf" required /></label>
-                        <button className="button button-outline button-small" disabled={signatureUploadingId === item.id}><Upload size={14} /> {signatureUploadingId === item.id ? "Enviando..." : "Enviar assinado"}</button>
-                      </form>
                     </>}
+                    {item.status !== "validated" && item.status !== "cancelled" && <form className="signature-upload-form" onSubmit={(event) => void uploadSignedDocument(event, item.id)}>
+                      <label className="signature-file-pick">{item.signed_file_id ? "Substituir PDF assinado" : "Selecionar PDF assinado"}<input type="file" name="signedFile" accept="application/pdf,.pdf" required /></label>
+                      <button className="button button-outline button-small" disabled={signatureUploadingId === item.id}><Upload size={14} /> {signatureUploadingId === item.id ? "Enviando..." : item.signed_file_id ? "Substituir arquivo" : "Enviar assinado"}</button>
+                    </form>}
                     {item.signed_file_id && <a className="button button-outline button-small" href={"/api/signatures/download?requestId=" + encodeURIComponent(item.id) + "&version=signed"}><Download size={14} /> Baixar assinado</a>}
                     {item.signed_file_id && <a className="button button-ghost button-small" href="https://validar.iti.gov.br/" target="_blank" rel="noreferrer">Validar no ITI <ExternalLink size={13} /></a>}
                     {item.signed_file_id && item.status !== "validated" && <button className="button button-outline button-small" onClick={() => openValidationModal(item)}>Registrar resultado</button>}
