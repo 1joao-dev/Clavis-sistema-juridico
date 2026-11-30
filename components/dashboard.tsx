@@ -52,7 +52,7 @@ type Attendance = {
 };
 type DriveFile = {
   id: string; name: string; size?: number; webUrl?: string;
-  lastModifiedDateTime?: string; file?: Record<string, unknown>;
+  lastModifiedDateTime?: string; file?: Record<string, unknown>; folder?: Record<string, unknown>;
 };
 type TrackedProcess = {
   id: string; owner_id: string; client_id: string | null; case_number: string;
