@@ -73,3 +73,10 @@ Não utilizar a API pública DataJud como fonte comercial: a Portaria CNJ nº 37
 ## Agenda, prazos e tarefas
 
 O CLAVIS oferece uma agenda individual por usuário para cadastrar prazos, audiências, reuniões e tarefas, associando cada registro opcionalmente a um cliente e a um processo. Inclui prioridade, data/hora, horário de lembrete, filtros, edição, conclusão, reabertura e sinalização de pendências vencidas. Os dados são protegidos por RLS e trilha de auditoria. Nesta etapa, os lembretes ficam registrados e visíveis dentro do sistema; envio externo por e-mail ou push ainda não está habilitado.
+
+
+## Assinatura digital
+
+O módulo de assinatura digital prepara PDFs vinculados a clientes e acompanha fluxos Gov.br e certificado ICP-Brasil A3 (token). Registra hashes SHA-256 do original e do PDF assinado, mantém histórico individual por usuário, armazena as versões no OneDrive e permite registrar o resultado consultado no VALIDAR do ITI.
+
+O fluxo Gov.br abre o portal oficial; o fluxo A3 utiliza o software local da certificadora. Nesta etapa, o CLAVIS não acessa diretamente o token nem integra a API privada do Gov.br, e não declara uma assinatura válida sem conferência externa. Consulte [docs/ASSINATURA_DIGITAL.md](docs/ASSINATURA_DIGITAL.md) para os passos, requisitos e limites.
