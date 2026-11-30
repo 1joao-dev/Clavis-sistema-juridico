@@ -3,13 +3,13 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import {
-  Activity, AlertCircle, AlertTriangle, ArrowUpRight, Bell, CalendarClock, CalendarDays, CheckCircle2, ChevronDown,
-  Clock3, Cloud, File, FilePlus2, FileSpreadsheet, FileText, Folder, House, LogOut,
-  Eye, Pencil, Plus, Scale, Search, Settings, ShieldCheck, Trash2, Upload, Users, X
+  Activity, AlertCircle, AlertTriangle, ArrowUpRight, BadgeCheck, Bell, CalendarClock, CalendarDays, CheckCircle2, ChevronDown,
+  Clock3, Cloud, Download, ExternalLink, File, FileCheck2, FilePlus2, FileSpreadsheet, FileText, Fingerprint, Folder, House, LogOut,
+  Eye, LockKeyhole, PenLine, Pencil, Plus, Scale, Search, Settings, ShieldCheck, Trash2, Upload, Users, X
 } from "lucide-react";
 import BrandMark from "@/components/brand";
 
-type View = "overview" | "clients" | "attendances" | "agenda" | "processes" | "documents" | "office" | "settings";
+type View = "overview" | "clients" | "attendances" | "agenda" | "processes" | "documents" | "signatures" | "office" | "settings";
 type ClientAddress = {
   street?: string; number?: string; complement?: string; neighborhood?: string;
   city?: string; state?: string; zip_code?: string;
@@ -73,6 +73,31 @@ type AgendaItem = {
   scheduled_at: string; ends_at?: string | null; reminder_at?: string | null;
   completed_at?: string | null; created_at: string;
 };
+type SignatureRequest = {
+  id: string; owner_id: string; client_id: string;
+  source_file_id: string; source_file_name: string; source_file_size: number; source_file_sha256: string;
+  method: "govbr" | "icp_brasil_a3";
+  status: "awaiting_signature" | "received" | "validated" | "rejected" | "cancelled";
+  signer_name?: string | null;
+  signed_file_id?: string | null; signed_file_name?: string | null; signed_file_size?: number | null;
+  signed_file_sha256?: string | null; signed_at?: string | null;
+  validation_result?: "valid" | "invalid" | "indeterminate" | null;
+  validation_notes?: string | null; validation_checked_at?: string | null;
+  created_at: string; updated_at: string;
+};
+function signatureMethodLabel(value: SignatureRequest["method"]) {
+  return value === "govbr" ? "Gov.br · avançada" : "ICP-Brasil A3 · token";
+}
+function signatureStatusLabel(value: SignatureRequest["status"]) {
+  const labels = {
+    awaiting_signature: "Aguardando assinatura",
+    received: "Recebido · validar",
+    validated: "Validação registrada",
+    rejected: "Resultado inválido",
+    cancelled: "Cancelado"
+  };
+  return labels[value] ?? value;
+}
 function agendaCategoryLabel(value: AgendaItem["category"]) {
   const labels = { deadline: "Prazo", hearing: "Audiência", meeting: "Reunião", task: "Tarefa", other: "Outro" };
   return labels[value] ?? value;
@@ -109,11 +134,12 @@ const navigation = [
   { id: "agenda" as View, label: "Agenda & prazos", icon: CalendarClock },
   { id: "processes" as View, label: "Processos", icon: Scale },
   { id: "documents" as View, label: "Documentos", icon: FileText },
+  { id: "signatures" as View, label: "Assinatura digital", icon: PenLine },
   { id: "office" as View, label: "Word & Excel", icon: FileSpreadsheet }
 ];
 const titles: Record<View, string> = {
   overview: "Visão geral", clients: "Clientes", attendances: "Fichas de atendimento",
-  agenda: "Agenda e prazos", processes: "Acompanhamento processual", documents: "Documentos", office: "Word & Excel", settings: "Configurações"
+  agenda: "Agenda e prazos", processes: "Acompanhamento processual", documents: "Documentos", signatures: "Assinatura digital", office: "Word & Excel", settings: "Configurações"
 };
 const demoClients: Client[] = [
   { id: "demo-1", full_name: "Ana Souza", cpf: "000.000.000-00", email: "ana@email.com", phone: "(86) 99999-0001", occupation: "Empresária" },
@@ -159,6 +185,16 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   const [trackedProcesses, setTrackedProcesses] = useState<TrackedProcess[]>([]);
   const [processMovements, setProcessMovements] = useState<ProcessMovement[]>([]);
   const [agendaItems, setAgendaItems] = useState<AgendaItem[]>([]);
+  const [signatureRequests, setSignatureRequests] = useState<SignatureRequest[]>([]);
+  const [signatureMethod, setSignatureMethod] = useState<SignatureRequest["method"]>("govbr");
+  const [signatureFileId, setSignatureFileId] = useState("");
+  const [signatureSignerName, setSignatureSignerName] = useState("");
+  const [signaturePreparing, setSignaturePreparing] = useState(false);
+  const [signatureUploadingId, setSignatureUploadingId] = useState("");
+  const [validationModal, setValidationModal] = useState<SignatureRequest | null>(null);
+  const [validationResult, setValidationResult] = useState<"valid" | "invalid" | "indeterminate">("valid");
+  const [validationNotes, setValidationNotes] = useState("");
+  const [validationSaving, setValidationSaving] = useState(false);
   const [agendaModal, setAgendaModal] = useState(false);
   const [editingAgendaItem, setEditingAgendaItem] = useState<AgendaItem | null>(null);
   const [agendaFilter, setAgendaFilter] = useState<"all" | "pending" | "today" | "overdue" | "completed">("all");
@@ -286,8 +322,22 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     } finally { setDriveLoading(false); }
   }, [demoMode, selectedClient, driveConnected]);
   useEffect(() => {
-    if (activeView === "documents" || activeView === "office" || activeView === "overview") void loadFiles();
+    if (activeView === "documents" || activeView === "office" || activeView === "overview" || activeView === "signatures") void loadFiles();
   }, [activeView, loadFiles]);
+
+  const loadSignatureRequests = useCallback(async () => {
+    if (demoMode || !supabase || !selectedClient) { setSignatureRequests([]); return; }
+    const { data, error } = await supabase.from("signature_requests").select("*")
+      .eq("client_id", selectedClient).order("created_at", { ascending: false });
+    if (error) { setNotice(error.message); return; }
+    setSignatureRequests((data ?? []) as SignatureRequest[]);
+  }, [demoMode, supabase, selectedClient]);
+
+  useEffect(() => {
+    if (activeView === "signatures") void loadSignatureRequests();
+  }, [activeView, loadSignatureRequests]);
+
+  useEffect(() => { setSignatureFileId(""); }, [selectedClient]);
 
   function openNewClient() {
     setEditingClient(null);
@@ -648,6 +698,83 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     setNotice("Registro removido da agenda.");
   }
 
+  async function prepareSignatureRequest(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (demoMode || !supabase) { setNotice("A assinatura exige uma conta CLAVIS conectada."); return; }
+    if (!driveConnected) { setNotice("Conecte o OneDrive antes de preparar uma assinatura."); return; }
+    if (!selectedClient || !signatureFileId) { setNotice("Selecione o cliente e o PDF que será assinado."); return; }
+    setSignaturePreparing(true);
+    try {
+      const response = await fetch("/api/signatures/prepare", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: selectedClient,
+          sourceFileId: signatureFileId,
+          method: signatureMethod,
+          signerName: signatureSignerName
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível preparar a assinatura.");
+      setSignatureFileId("");
+      setNotice("Documento preparado. Baixe a versão original e conclua a assinatura no serviço escolhido.");
+      await loadSignatureRequests();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Falha ao preparar assinatura.");
+    } finally { setSignaturePreparing(false); }
+  }
+
+  async function uploadSignedDocument(event: FormEvent<HTMLFormElement>, requestId: string) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const input = form.elements.namedItem("signedFile") as HTMLInputElement | null;
+    const file = input?.files?.[0];
+    if (!file) { setNotice("Selecione o PDF assinado."); return; }
+    const data = new FormData();
+    data.append("requestId", requestId);
+    data.append("signedFile", file);
+    setSignatureUploadingId(requestId);
+    try {
+      const response = await fetch("/api/signatures/upload", { method: "POST", body: data });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível receber o PDF assinado.");
+      form.reset();
+      setNotice("PDF recebido e armazenado no OneDrive. Agora valide a assinatura no ITI.");
+      await loadSignatureRequests();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Falha ao receber PDF assinado.");
+    } finally { setSignatureUploadingId(""); }
+  }
+
+  function openValidationModal(item: SignatureRequest) {
+    setValidationModal(item);
+    setValidationResult("valid");
+    setValidationNotes("");
+  }
+
+  async function saveSignatureValidation(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!validationModal) return;
+    setValidationSaving(true);
+    try {
+      const response = await fetch("/api/signatures/validate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requestId: validationModal.id,
+          result: validationResult,
+          notes: validationNotes
+        })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Não foi possível registrar a validação.");
+      setValidationModal(null);
+      setNotice("Resultado da conferência registrado no histórico do CLAVIS.");
+      await loadSignatureRequests();
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Falha ao registrar validação.");
+    } finally { setValidationSaving(false); }
+  }
+
   function connectDrive() {
     if (demoMode) { setNotice("A conexão real do OneDrive será ativada após configurar Supabase e credenciais Microsoft."); return; }
     window.location.href = "/api/microsoft/auth";
@@ -723,6 +850,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
   const openItems = attendances.filter((item) => !["concluido", "arquivado"].includes(item.status)).length;
   const clientName = (id: string) => clients.find((client) => client.id === id)?.full_name ?? "Cliente";
   const officeFiles = files.filter((file) => /\.(docx|xlsx|doc|xls)$/i.test(file.name));
+  const signaturePdfFiles = files.filter((file) => /\.pdf$/i.test(file.name) && !file.folder);
   const filteredAttendances = attendances.filter((item) =>
     [item.title, item.area, item.case_type, clientName(item.client_id)].filter(Boolean).join(" ").toLowerCase().includes(search.toLowerCase())
   );
@@ -749,6 +877,10 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
     new Date(item.scheduled_at) < now || Boolean(item.reminder_at && new Date(item.reminder_at) <= now)
   ).length;
   const dashboardAgendaItems = [...overdueAgendaItems, ...nextAgendaItems].slice(0, 4);
+  const signatureWaitingCount = signatureRequests.filter((item) => item.status === "awaiting_signature").length;
+  const signatureReceivedCount = signatureRequests.filter((item) => item.status === "received").length;
+  const signatureValidatedCount = signatureRequests.filter((item) => item.status === "validated").length;
+  const signatureRejectedCount = signatureRequests.filter((item) => item.status === "rejected").length;
   const filteredAgendaItems = agendaItems.filter((item) => {
     const query = search.toLowerCase();
     const processNumber = trackedProcesses.find((process) => process.id === item.process_id)?.case_number ?? "";
@@ -817,6 +949,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
               {item.id === "attendances" && attendances.length > 0 && <small>{attendances.length}</small>}
               {item.id === "processes" && unreadMovementCount > 0 && <small>{unreadMovementCount}</small>}
               {item.id === "agenda" && agendaAttentionCount > 0 && <small>{agendaAttentionCount}</small>}
+              {item.id === "signatures" && (signatureWaitingCount + signatureReceivedCount) > 0 && <small>{signatureWaitingCount + signatureReceivedCount}</small>}
             </button>;
           })}
         </nav>
@@ -835,7 +968,7 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
             <p>{activeView === "overview" ? "Aqui está o panorama do seu escritório." : "Gestão jurídica completa, segura e organizada."}</p>
           </div>
           <div className="topbar-actions">
-            <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente, processo ou agenda" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase().trim(); if (!q) return; const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundProcess = trackedProcesses.some((item) => [item.case_number, item.title, item.notes].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundAgenda = agendaItems.some((item) => [item.title, item.description].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundAgenda ? "agenda" : foundProcess ? "processes" : foundClient ? "clients" : "attendances"); } }} placeholder="Buscar processo, cliente, prazo..." /></label>
+            <label className="topbar-search"><Search size={16} /><input aria-label="Buscar cliente, processo ou agenda" value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { const q = search.toLowerCase().trim(); if (!q) return; const foundClient = clients.some((client) => [client.full_name, client.email, client.cpf, client.phone].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundProcess = trackedProcesses.some((item) => [item.case_number, item.title, item.notes].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundAgenda = agendaItems.some((item) => [item.title, item.description].filter(Boolean).join(" ").toLowerCase().includes(q)); const foundSignature = signatureRequests.some((item) => [item.source_file_name, item.signer_name].filter(Boolean).join(" ").toLowerCase().includes(q)); setActiveView(foundSignature ? "signatures" : foundAgenda ? "agenda" : foundProcess ? "processes" : foundClient ? "clients" : "attendances"); } }} placeholder="Buscar processo, cliente, prazo..." /></label>
             <button className="icon-button topbar-notification" onClick={() => setActiveView(agendaAttentionCount > 0 ? "agenda" : "processes")} aria-label="Notificações"><Bell size={18} />{(unreadMovementCount > 0 || agendaAttentionCount > 0) && <i />}</button>
             <div className="topbar-avatar-wrap"><div className="topbar-avatar">{initials}</div><ChevronDown size={16} className="topbar-chevron" /></div>
           </div>
@@ -950,6 +1083,96 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
                 })}
               </div>}
             </section>
+          </section>}
+
+          {activeView === "signatures" && <section className="signatures-page">
+            <div className="signature-method-grid">
+              <article className="signature-method-card govbr">
+                <div className="signature-method-top"><div className="signature-method-icon"><ShieldCheck size={22} /></div><span className="signature-kind">ASSINATURA AVANÇADA</span></div>
+                <h3>Gov.br</h3>
+                <p>Assine pelo portal oficial com sua conta Gov.br nível prata ou ouro. O CLAVIS prepara o PDF e recebe a versão assinada.</p>
+                <a className="button button-outline" href="https://assinador.iti.br/" target="_blank" rel="noreferrer">Abrir assinador Gov.br <ExternalLink size={14} /></a>
+                <small>O login, código de autorização e assinatura são feitos exclusivamente no ambiente oficial Gov.br.</small>
+              </article>
+              <article className="signature-method-card token">
+                <div className="signature-method-top"><div className="signature-method-icon"><Fingerprint size={22} /></div><span className="signature-kind">ASSINATURA QUALIFICADA</span></div>
+                <h3>Token A3 · ICP-Brasil</h3>
+                <p>Use seu token USB ou cartão inteligente com o driver e o assinador compatível instalado no computador.</p>
+                <div className="signature-token-note"><LockKeyhole size={15} /><span>O PIN e a chave privada permanecem no dispositivo e no software do titular. Nunca os informe ao CLAVIS.</span></div>
+                <small>Gere um PDF assinado no padrão PAdES e depois envie a versão final para o CLAVIS.</small>
+              </article>
+            </div>
+
+            <section className="panel page-panel signature-prepare-panel">
+              <div className="list-toolbar">
+                <div><span className="eyebrow">NOVO FLUXO DE ASSINATURA</span><h3>Preparar documento</h3><p>Selecione um PDF já salvo na pasta do cliente no OneDrive.</p></div>
+                <select className="select-control" value={selectedClient} onChange={(event) => setSelectedClient(event.target.value)} aria-label="Cliente da assinatura">
+                  <option value="">Selecione um cliente</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.full_name}</option>)}
+                </select>
+              </div>
+              {!driveConnected ? <div className="connection-empty compact"><div className="connection-icon"><Cloud size={26} /></div><h4>OneDrive necessário</h4><p>Conecte seu OneDrive para selecionar o PDF original e guardar a versão assinada com segurança.</p><button className="button button-primary" onClick={connectDrive}>Conectar OneDrive</button></div> : !selectedClient ? <div className="empty-state">Selecione um cliente para carregar os PDFs disponíveis.</div> : <form className="signature-prepare-form" onSubmit={prepareSignatureRequest}>
+                <label>Documento PDF *
+                  <select required value={signatureFileId} onChange={(event) => setSignatureFileId(event.target.value)}>
+                    <option value="">Selecione um PDF do cliente</option>
+                    {signaturePdfFiles.map((file) => <option key={file.id} value={file.id}>{file.name} · {fileSize(file.size)}</option>)}
+                  </select>
+                  <small>Somente arquivos PDF podem ser preparados para assinatura.</small>
+                </label>
+                <label>Modalidade de assinatura *
+                  <select value={signatureMethod} onChange={(event) => setSignatureMethod(event.target.value as SignatureRequest["method"])}>
+                    <option value="govbr">Gov.br · assinatura avançada</option>
+                    <option value="icp_brasil_a3">Token A3 · ICP-Brasil qualificada</option>
+                  </select>
+                </label>
+                <label>Nome do signatário (controle interno)
+                  <input maxLength={180} value={signatureSignerName} onChange={(event) => setSignatureSignerName(event.target.value)} placeholder="Nome de quem realizará a assinatura" />
+                </label>
+                <button className="button button-primary" disabled={signaturePreparing || !signatureFileId}>
+                  <PenLine size={16} /> {signaturePreparing ? "Preparando..." : "Preparar assinatura"}
+                </button>
+              </form>}
+              {driveConnected && selectedClient && signaturePdfFiles.length === 0 && !driveLoading && <div className="signature-empty-tip">Nenhum PDF encontrado para este cliente. Envie o documento na área <button className="text-button" onClick={() => setActiveView("documents")}>Documentos</button> ou exporte o arquivo do Word como PDF.</div>}
+            </section>
+
+            <div className="signature-summary-grid">
+              <article className="metric-card"><div className="metric-label"><Clock3 size={18} /><span>Aguardando assinatura</span></div><strong>{signatureWaitingCount}</strong><small>PDFs preparados</small></article>
+              <article className="metric-card"><div className="metric-label"><FileCheck2 size={18} /><span>Recebidos</span></div><strong>{signatureReceivedCount}</strong><small>Aguardando conferência</small></article>
+              <article className="metric-card"><div className="metric-label"><BadgeCheck size={18} /><span>Validação registrada</span></div><strong>{signatureValidatedCount}</strong><small>Resultado válido informado</small></article>
+              <article className="metric-card"><div className="metric-label"><AlertTriangle size={18} /><span>Resultado inválido</span></div><strong>{signatureRejectedCount}</strong><small>Exigem nova conferência</small></article>
+            </div>
+
+            <section className="panel page-panel signature-history-panel">
+              <div className="list-toolbar"><div><span className="eyebrow">RASTREABILIDADE</span><h3>Histórico de assinaturas <span className="count-pill">{signatureRequests.length}</span></h3><p>Originais, versões assinadas, hashes e resultados registrados.</p></div><button className="button button-outline button-small" onClick={() => void loadSignatureRequests()}><Activity size={14} /> Atualizar</button></div>
+              {loading ? <div className="empty-state">Carregando registros...</div> : signatureRequests.length === 0 ? <div className="empty-state">Nenhuma solicitação de assinatura para este cliente ainda.</div> : <div className="signature-request-list">
+                {signatureRequests.map((item) => <article className="signature-request-card" key={item.id}>
+                  <div className="signature-request-heading">
+                    <div className="signature-document-icon"><FileText size={20} /></div>
+                    <div className="signature-request-title"><strong>{item.source_file_name}</strong><span>{signatureMethodLabel(item.method)} · Criado em {dateLabel(item.created_at)}{item.signer_name ? " · " + item.signer_name : ""}</span></div>
+                    <span className={"signature-status " + item.status}>{signatureStatusLabel(item.status)}</span>
+                  </div>
+                  <div className="signature-hash-grid">
+                    <div><small>HASH SHA-256 · ORIGINAL</small><code>{item.source_file_sha256}</code></div>
+                    {item.signed_file_sha256 && <div><small>HASH SHA-256 · ASSINADO</small><code>{item.signed_file_sha256}</code></div>}
+                  </div>
+                  <div className="signature-request-actions">
+                    <a className="button button-outline button-small" href={"/api/signatures/download?requestId=" + encodeURIComponent(item.id) + "&version=original"}><Download size={14} /> Baixar original</a>
+                    {item.status === "awaiting_signature" && <>
+                      {item.method === "govbr" ? <a className="button button-primary button-small" href="https://assinador.iti.br/" target="_blank" rel="noreferrer">Assinar no Gov.br <ExternalLink size={13} /></a> : <span className="signature-local-hint"><LockKeyhole size={13} /> Assine no aplicativo do token A3 instalado no computador</span>}
+                      <form className="signature-upload-form" onSubmit={(event) => void uploadSignedDocument(event, item.id)}>
+                        <label className="signature-file-pick">Selecionar PDF assinado<input type="file" name="signedFile" accept="application/pdf,.pdf" required /></label>
+                        <button className="button button-outline button-small" disabled={signatureUploadingId === item.id}><Upload size={14} /> {signatureUploadingId === item.id ? "Enviando..." : "Enviar assinado"}</button>
+                      </form>
+                    </>}
+                    {item.signed_file_id && <a className="button button-outline button-small" href={"/api/signatures/download?requestId=" + encodeURIComponent(item.id) + "&version=signed"}><Download size={14} /> Baixar assinado</a>}
+                    {item.signed_file_id && <a className="button button-ghost button-small" href="https://validar.iti.gov.br/" target="_blank" rel="noreferrer">Validar no ITI <ExternalLink size={13} /></a>}
+                    {item.signed_file_id && item.status !== "validated" && <button className="button button-outline button-small" onClick={() => openValidationModal(item)}>Registrar resultado</button>}
+                  </div>
+                  {item.validation_result && <div className={"signature-validation-note " + item.validation_result}><strong>{item.validation_result === "valid" ? "Resultado válido informado" : item.validation_result === "invalid" ? "Resultado inválido informado" : "Resultado indeterminado informado"}</strong><span>Conferência registrada em {dateTimeLabel(item.validation_checked_at)}. {item.validation_notes || "Sem observações adicionais."}</span><small>Registro manual do operador após consulta ao VALIDAR; o CLAVIS não consulta nem certifica o resultado automaticamente.</small></div>}
+                  <details className="signature-evidence-details"><summary>Detalhes e integridade do documento</summary><div><span>Arquivo original: {fileSize(item.source_file_size)}</span><span>Arquivo assinado: {item.signed_file_size ? fileSize(item.signed_file_size) : "Ainda não recebido"}</span><span>ID da solicitação: {item.id}</span></div></details>
+                </article>)}
+              </div>}
+            </section>
+            <div className="signature-legal-note"><ShieldCheck size={17} /><span>O CLAVIS registra os arquivos e o histórico, mas não substitui o validador oficial. A validade criptográfica deve ser conferida no <a href="https://validar.iti.gov.br/" target="_blank" rel="noreferrer">VALIDAR do ITI</a>. Não envie senha Gov.br, PIN do token ou chave privada.</span></div>
           </section>}
 
           {activeView === "processes" && <section className="processes-page">
@@ -1089,6 +1312,26 @@ export default function Dashboard({ demoMode = false, userEmail = "", userRole =
           </section>}
         </div>
       </section>
+
+      {validationModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) setValidationModal(null); }}>
+        <section className="modal-card modal-large">
+          <div className="modal-heading"><div><span className="eyebrow">CONFERÊNCIA EXTERNA</span><h3>Registrar resultado do ITI</h3><p>{validationModal.source_file_name}</p></div><button className="icon-button" onClick={() => setValidationModal(null)} aria-label="Fechar"><X size={18} /></button></div>
+          <form onSubmit={saveSignatureValidation}>
+            <div className="signature-validation-explainer"><ShieldCheck size={18} /><span>Abra o VALIDAR do ITI, envie o PDF assinado e confira o relatório de conformidade. Depois registre aqui o resultado que você verificou.</span></div>
+            <label>Resultado conferido *
+              <select value={validationResult} onChange={(event) => setValidationResult(event.target.value as typeof validationResult)}>
+                <option value="valid">Assinatura válida</option>
+                <option value="invalid">Assinatura inválida</option>
+                <option value="indeterminate">Assinatura indeterminada</option>
+              </select>
+            </label>
+            <label>Observações do relatório (opcional)
+              <textarea rows={3} maxLength={2000} value={validationNotes} onChange={(event) => setValidationNotes(event.target.value)} placeholder="Ex.: titular, certificado, cadeia de confiança ou motivo indicado no relatório..." />
+            </label>
+            <div className="modal-actions"><a className="button button-outline" href="https://validar.iti.gov.br/" target="_blank" rel="noreferrer">Abrir VALIDAR <ExternalLink size={14} /></a><button type="button" className="button button-ghost" onClick={() => setValidationModal(null)}>Cancelar</button><button className="button button-primary" disabled={validationSaving}>{validationSaving ? "Registrando..." : "Salvar resultado"}</button></div>
+          </form>
+        </section>
+      </div>}
 
       {agendaModal && <div className="modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) { setAgendaModal(false); setEditingAgendaItem(null); } }}>
         <section className="modal-card modal-large">
