@@ -670,3 +670,103 @@ body{font-family:'Inter',sans-serif;background:#080b0f}
 }
 
 .agenda-pending-tag{display:inline-flex;align-items:center;padding:3px 7px;border-radius:5px;background:rgba(215,173,98,.075);color:#cbb47f;font-size:9px;font-weight:700;line-height:1.2}
+
+
+/* CLAVIS — assinatura digital */
+.signatures-page{display:flex;flex-direction:column;gap:14px}
+.signature-method-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.signature-method-card{min-width:0;padding:19px;border:1px solid rgba(255,255,255,.075);border-radius:13px;background:linear-gradient(145deg,#191d23,#111419);display:flex;flex-direction:column;align-items:flex-start;gap:9px}
+.signature-method-card.govbr{border-top:2px solid rgba(91,157,220,.65)}
+.signature-method-card.token{border-top:2px solid rgba(215,173,98,.72)}
+.signature-method-top{display:flex;align-items:center;gap:10px}
+.signature-method-icon{width:39px;height:39px;display:grid;place-items:center;border-radius:10px;background:rgba(91,157,220,.11);color:#9fc9f1}
+.signature-method-card.token .signature-method-icon{background:rgba(215,173,98,.11);color:#e5c681}
+.signature-kind{font-size:9px;letter-spacing:.11em;font-weight:800;color:#aeb7c1}
+.signature-method-card h3{margin:0;color:#f2f3f5;font-size:16px}
+.signature-method-card p{margin:0;color:#a6aeb8;font-size:11px;line-height:1.65;max-width:620px}
+.signature-method-card>small{color:#89939f;font-size:9px;line-height:1.55}
+.signature-method-card .button{margin-top:2px}
+.signature-token-note{display:flex;align-items:flex-start;gap:8px;padding:9px 10px;border-radius:8px;background:rgba(215,173,98,.065);color:#d9c28f;font-size:10px;line-height:1.5}
+.signature-token-note svg{flex:0 0 auto;margin-top:1px}
+.signature-prepare-panel{padding-bottom:18px}
+.signature-prepare-form{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(180px,1fr) minmax(180px,1fr) auto;align-items:end;gap:12px}
+.signature-prepare-form label{display:flex;flex-direction:column;gap:7px;color:#c4cad2;font-size:10px;font-weight:650}
+.signature-prepare-form select,.signature-prepare-form input{width:100%;min-width:0;min-height:39px;border:1px solid rgba(255,255,255,.1);border-radius:8px;background:#101318;color:#e8eaee;padding:0 10px;font-size:11px;outline:none}
+.signature-prepare-form select:focus,.signature-prepare-form input:focus{border-color:rgba(215,173,98,.55)}
+.signature-prepare-form label small{color:#858f9b;font-size:9px;font-weight:400;line-height:1.45}
+.signature-prepare-form>.button{min-height:39px;white-space:nowrap}
+.signature-empty-tip{margin-top:12px;color:#929ba6;font-size:10px}
+.signature-empty-tip .text-button{display:inline;padding:0 3px;color:#e3c27c;font-size:10px}
+.signature-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.signature-summary-grid .metric-card{min-height:94px;padding:13px}
+.signature-summary-grid .metric-label{display:flex;align-items:center;gap:7px;font-size:10px;color:#aab2bc}
+.signature-summary-grid .metric-label svg{color:#d7ad62;flex:0 0 auto}
+.signature-summary-grid .metric-card>strong{display:block;margin-top:9px;font-size:24px}
+.signature-summary-grid .metric-card>small{display:block;margin-top:2px;color:#8b95a1;font-size:9px}
+.signature-history-panel{padding-bottom:16px}
+.signature-request-list{display:flex;flex-direction:column;gap:10px}
+.signature-request-card{padding:15px;border:1px solid rgba(255,255,255,.075);border-radius:11px;background:linear-gradient(145deg,#171a20,#111419);display:flex;flex-direction:column;gap:12px}
+.signature-request-heading{display:flex;align-items:center;gap:10px;min-width:0}
+.signature-document-icon{width:37px;height:37px;flex:0 0 37px;display:grid;place-items:center;border-radius:9px;background:rgba(215,173,98,.09);color:#e0c17f}
+.signature-request-title{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.signature-request-title strong{overflow-wrap:anywhere;color:#eef0f2;font-size:11px}
+.signature-request-title span{color:#8e98a4;font-size:9px;line-height:1.4}
+.signature-status{flex:0 0 auto;padding:5px 8px;border-radius:6px;font-size:9px;font-weight:750;background:rgba(255,255,255,.06);color:#c0c7d0}
+.signature-status.awaiting_signature{background:rgba(215,173,98,.1);color:#e1c27d}
+.signature-status.received{background:rgba(91,157,220,.12);color:#9dc9f1}
+.signature-status.validated{background:rgba(103,181,132,.12);color:#a0d7b0}
+.signature-status.rejected{background:rgba(222,126,116,.12);color:#efa59d}
+.signature-status.cancelled{color:#939ba5}
+.signature-hash-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.signature-hash-grid>div{display:flex;flex-direction:column;gap:5px;min-width:0;padding:8px 9px;border:1px solid rgba(255,255,255,.055);border-radius:7px;background:rgba(0,0,0,.12)}
+.signature-hash-grid small{color:#838d99;font-size:8px;letter-spacing:.07em;font-weight:750}
+.signature-hash-grid code{color:#aeb9c6;font-size:9px;overflow-wrap:anywhere;white-space:normal}
+.signature-request-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.signature-request-actions .button{min-height:30px}
+.signature-local-hint{display:inline-flex;align-items:center;gap:5px;color:#cbb37d;font-size:9px}
+.signature-upload-form{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.signature-file-pick{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 9px;border:1px dashed rgba(215,173,98,.32);border-radius:7px;color:#d4bd87;font-size:9px;cursor:pointer}
+.signature-file-pick input{width:150px;max-width:42vw;color:#aeb6c1;font-size:9px}
+.signature-validation-note{display:flex;flex-direction:column;gap:4px;padding:10px;border-radius:8px;background:rgba(255,255,255,.035);font-size:9px;line-height:1.5}
+.signature-validation-note strong{font-size:10px}
+.signature-validation-note.valid strong{color:#9bd5ab}
+.signature-validation-note.invalid strong{color:#eda29a}
+.signature-validation-note.indeterminate strong{color:#e3c27d}
+.signature-validation-note span{color:#b4bdc7}
+.signature-validation-note small{color:#89939e;font-size:8px}
+.signature-evidence-details{border-top:1px solid rgba(255,255,255,.06);padding-top:8px;color:#9da7b2;font-size:9px}
+.signature-evidence-details summary{cursor:pointer;color:#c8b17d}
+.signature-evidence-details>div{display:flex;flex-direction:column;gap:5px;padding-top:8px;overflow-wrap:anywhere}
+.signature-legal-note{display:flex;align-items:flex-start;gap:9px;padding:12px 13px;border:1px solid rgba(215,173,98,.16);border-radius:9px;background:rgba(215,173,98,.045);color:#aeb6c0;font-size:9px;line-height:1.6}
+.signature-legal-note svg{flex:0 0 auto;color:#d7ad62}
+.signature-legal-note a{color:#e2c27d;text-decoration:underline;text-underline-offset:2px}
+.signature-validation-explainer{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;margin-bottom:14px;border-radius:8px;background:rgba(215,173,98,.06);color:#c8b17d;font-size:10px;line-height:1.55}
+.signature-validation-explainer svg{flex:0 0 auto}
+@media(max-width:1100px){
+  .signature-prepare-form{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .signature-prepare-form>.button{width:max-content}
+}
+@media(max-width:760px){
+  .signatures-page{gap:10px}
+  .signature-method-grid{grid-template-columns:1fr}
+  .signature-method-card{padding:14px}
+  .signature-prepare-panel{padding:13px}
+  .signature-prepare-panel .list-toolbar{align-items:flex-start;flex-direction:column;gap:10px}
+  .signature-prepare-panel .select-control{width:100%}
+  .signature-prepare-form{grid-template-columns:1fr;gap:10px}
+  .signature-prepare-form>.button{width:100%}
+  .signature-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .signature-summary-grid .metric-card{min-height:83px;padding:10px}
+  .signature-summary-grid .metric-label{font-size:9px}
+  .signature-summary-grid .metric-card>strong{font-size:21px}
+  .signature-request-card{padding:11px}
+  .signature-request-heading{align-items:flex-start;flex-wrap:wrap}
+  .signature-request-title{min-width:calc(100% - 50px)}
+  .signature-status{margin-left:47px}
+  .signature-hash-grid{grid-template-columns:1fr}
+  .signature-request-actions{gap:6px}
+  .signature-request-actions .button{font-size:9px;padding:0 8px}
+  .signature-upload-form{width:100%}
+  .signature-file-pick{flex:1;min-width:0;justify-content:space-between}
+  .signature-file-pick input{max-width:45vw}
+}
