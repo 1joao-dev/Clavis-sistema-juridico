@@ -199,3 +199,27 @@ export async function uploadToOneDrive(
   if (!uploaded) throw new Error("O OneDrive não confirmou o arquivo enviado.");
   return uploaded;
 }
+
+export async function downloadFromOneDrive(userId: string, itemId: string): Promise<Buffer> {
+  const token = await getMicrosoftAccessToken(userId);
+  const response = await fetch(
+    "https://graph.microsoft.com/v1.0/me/drive/items/" + encodeURIComponent(itemId) + "/content",
+    {
+      headers: { Authorization: "Bearer " + token },
+      redirect: "manual",
+      cache: "no-store"
+    }
+  );
+  if (response.status === 302 || response.status === 301 || response.status === 303) {
+    const location = response.headers.get("location");
+    if (!location) throw new Error("O OneDrive não retornou o endereço seguro do arquivo.");
+    const download = await fetch(location, { cache: "no-store" });
+    if (!download.ok) throw new Error("Não foi possível baixar o arquivo do OneDrive.");
+    return Buffer.from(await download.arrayBuffer());
+  }
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error("Microsoft Graph " + response.status + ": " + detail.slice(0, 300));
+  }
+  return Buffer.from(await response.arrayBuffer());
+}
